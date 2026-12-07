@@ -20,7 +20,7 @@ describe('scoreMath & auditScore', () => {
     expect(result.unresolvedMarks).toBe(0);
   });
 
-  it('scaffolds balanced cells for unequal chapu talas', () => {
+  it('scaffolds balanced cells for unequal chapu talas (auto 2 cycles/line)', () => {
     const chapu = createNewScore({
       title: 'Test Chāpu',
       raga: 'Ābhōgi',
@@ -30,7 +30,8 @@ describe('scoreMath & auditScore', () => {
       cell_aksharas: [3, 2, 2],
     });
     const audit = auditScore(chapu);
-    expect(audit.checkedCells).toBe(3);
+    // Miśra Chāpu (7 aksharas) auto-lays out 2 cycles per line (6 cells = 14 aksharas)
+    expect(audit.checkedCells).toBe(6);
     expect(audit.badCells).toBe(0);
   });
 
@@ -123,6 +124,36 @@ describe('latexExport parity with render_notation.py', () => {
     expect(tex).toContain('\\dpipe\\sw{1.0000}{R}');
     expect(tex).toContain('\\quad\\textit{(return to Pallavi)}');
     expect(tex).toContain('\\secthead{Pallavi}');
+  });
+
+  it('emits double bars between cycles for multi-cycle Rupaka and splits long Dhruva across rows', () => {
+    const rupaka = createNewScore({
+      title: 'Rūpaka Test',
+      raga: 'Mōhanam',
+      tala: 'Rūpaka',
+      arohana: "S R2 G3 P D2 S'",
+      avarohana: "S' D2 P G3 R2 S",
+      cell_aksharas: [2, 4],
+    });
+    // Auto layout creates 2 cycles (4 cells) with \dpipe between cell 2 and cell 3
+    expect(rupaka.blocks[0].cells.length).toBe(4);
+    const rupakaTex = renderScoreToLatex(rupaka);
+    expect(rupakaTex).toContain(
+      '\\dpipe\\sw{1.0000}{,}\\sw{1.0000}{,}\\pipe\\sw{1.0000}{,}\\sw{1.0000}{,}\\sw{1.0000}{,}\\sw{1.0000}{,}\\dpipe\\sw{1.0000}{,}\\sw{1.0000}{,}\\pipe',
+    );
+
+    const dhruva = createNewScore({
+      title: 'Dhruva Test',
+      raga: 'Śaṅkarābharaṇam',
+      tala: 'Miśra Dhruva',
+      arohana: "S R2 G3 M1 P D2 N3 S'",
+      avarohana: "S' N3 D2 P M1 G3 R2 S",
+      cell_aksharas: [7, 2, 7, 7],
+    });
+    const dhruvaTex = renderScoreToLatex(dhruva);
+    // Splits 23 aksharas into 2 \sangati rows: first numbered (ends with \pipe), second unnumbered (opens with \pipe)
+    expect(dhruvaTex).toContain('\\sangati{1.}{\\dpipe');
+    expect(dhruvaTex).toContain('\\sangati{}{\\pipe');
   });
 });
 

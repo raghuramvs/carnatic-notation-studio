@@ -93,11 +93,46 @@ export const TALA_PRESETS: TalaPreset[] = [
     grid_note: 'Four anga cells per āvarta: two khaṇḍa laghus (5 + 5) and two drutams (2 + 2).',
   },
   {
+    id: 'caturasra-dhruva-1k',
+    label: 'Caturaśra Dhruva (1 kaḷai · 4 | 2 | 4 | 4)',
+    tala: 'Caturaśra Dhruva',
+    cell_aksharas: [4, 2, 4, 4],
+    grid_note: 'Fourteen aksharas per āvarta: laghu (4), drutam (2), laghu (4), laghu (4).',
+  },
+  {
+    id: 'caturasra-dhruva-2k',
+    label: 'Caturaśra Dhruva (2 kaḷai · 28 aksharas, split)',
+    tala: 'Caturaśra Dhruva (2 kaḷai)',
+    cell_aksharas: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+    grid_note: 'Fourteen two-akshara cells per āvarta (28 aksharas), split across two rows (14 + 14).',
+  },
+  {
+    id: 'misra-dhruva',
+    label: 'Miśra Dhruva (7 | 2 | 7 | 7 · 23 aksharas, split)',
+    tala: 'Miśra Dhruva',
+    cell_aksharas: [7, 2, 7, 7],
+    grid_note: 'Twenty-three aksharas per āvarta (7 + 2 + 7 + 7), split across two rows.',
+  },
+  {
+    id: 'sankirna-dhruva',
+    label: 'Saṅkīrṇa Dhruva (9 | 2 | 9 | 9 · 29 aksharas, split)',
+    tala: 'Saṅkīrṇa Dhruva',
+    cell_aksharas: [9, 2, 9, 9],
+    grid_note: 'Twenty-nine aksharas per āvarta (9 + 2 + 9 + 9), split across two rows.',
+  },
+  {
+    id: 'caturasra-eka',
+    label: 'Caturaśra Ēka (1 | 1 | 1 | 1 · 4/line)',
+    tala: 'Caturaśra Ēka',
+    cell_aksharas: [1, 1, 1, 1],
+    grid_note: 'Four aksharas per āvarta; four cycles per line.',
+  },
+  {
     id: 'tisra-eka',
-    label: 'Tiśra Ēka (1 | 1 | 1)',
+    label: 'Tiśra Ēka (1 | 1 | 1 · 4/line)',
     tala: 'Tiśra Ēka',
     cell_aksharas: [1, 1, 1],
-    grid_note: 'Three cells per āvarta, one akshara each.',
+    grid_note: 'Three aksharas per āvarta; four cycles per line.',
   },
 ];
 

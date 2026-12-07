@@ -34,11 +34,13 @@ import {
   rippleShiftSyllables,
   setUnitSyllable,
 } from '../utils/sahityaAlign';
+import { isCycleBoundaryBefore } from '../utils/talaLayout';
 
 interface SwaraFreeTextEditorProps {
   blockIndex: number;
   units: ScoreUnit[];
   pattern: number[] | null;
+  cyclesPerLine?: number;
   isBridge?: boolean;
   allowedSwaras: Set<string> | null;
   /** When non-null, clicking any swara/slot places this syllable directly under it */
@@ -86,6 +88,7 @@ export function SwaraFreeTextEditor({
   blockIndex,
   units,
   pattern,
+  cyclesPerLine,
   isBridge = false,
   allowedSwaras,
   pendingSyllable = null,
@@ -115,8 +118,8 @@ export function SwaraFreeTextEditor({
   const selectedCount = selEnd - selStart;
 
   const snap = useMemo(
-    () => snapUnitsToGrid(units, pattern, { isBridge }),
-    [units, pattern, isBridge],
+    () => snapUnitsToGrid(units, pattern, { isBridge, cyclesPerLine }),
+    [units, pattern, isBridge, cyclesPerLine],
   );
 
   useEffect(() => {
@@ -676,6 +679,20 @@ export function SwaraFreeTextEditor({
   const cycleDiff =
     snap.expectedCycleDuration != null ? snap.totalDuration - snap.expectedCycleDuration : 0;
   const nonconformantCellCount = snap.cells.filter((c) => !c.conformant).length;
+  const cycleCellCount = snap.layout.cyclePattern.length;
+  const visualRows =
+    snap.layout.rows.length > 0
+      ? snap.layout.rows
+      : [{ startCell: 0, endCell: snap.cells.length, aksharas: snap.totalDuration }];
+
+  const cycleLabel =
+    snap.layout.cyclesPerLine > 1
+      ? snap.activeCycles < snap.layout.cyclesPerLine
+        ? ` · ${snap.activeCycles} of ${snap.layout.cyclesPerLine} cycles`
+        : ` · ${snap.layout.cyclesPerLine} cycles`
+      : snap.layout.rows.length > 1
+        ? ` · ${snap.layout.rows.length} rows`
+        : '';
 
   return (
     <div className="flex flex-col gap-2">
@@ -812,7 +829,8 @@ export function SwaraFreeTextEditor({
           ) : snap.canSnapCleanly ? (
             <span className="flex items-center gap-1 text-[11px] font-medium text-[#3F6B4A] dark:text-[#7FD197] bg-[#EDF5EE] dark:bg-[#1A3123] px-2 py-0.5 rounded-full">
               <CheckCircle2 size={12} /> {formatNum(snap.totalDuration)} /{' '}
-              {formatNum(snap.expectedCycleDuration)} · snapped
+              {formatNum(snap.expectedCycleDuration)}
+              {cycleLabel} · snapped
             </span>
           ) : (
             <span className="flex items-center gap-1 text-[11px] font-medium text-[#9E2E2E] dark:text-[#F49B9B] bg-[#FDECEC] dark:bg-[#3A1E1E] border border-[#EAB6B6] dark:border-[#7C3A3A] px-2 py-0.5 rounded-full">
@@ -848,7 +866,7 @@ export function SwaraFreeTextEditor({
           setAnchor(units.length);
           setFocusPos(units.length);
         }}
-        className={`min-h-[82px] flex flex-wrap items-start gap-y-3 py-3 px-3.5 rounded-lg border transition-colors outline-none ${
+        className={`min-h-[82px] flex flex-col gap-3 py-3 px-3.5 rounded-lg border transition-colors outline-none ${
           isPlacing
             ? 'bg-[#FFFDF5] dark:bg-[#29241B] border-[#A9762F] dark:border-[#D9A24E] ring-2 ring-[#A9762F]/20 cursor-pointer'
             : swaraFocused
@@ -858,97 +876,142 @@ export function SwaraFreeTextEditor({
                 : 'bg-[#F6F0E2] dark:bg-[#24211D] border-[#E4D9C2] dark:border-[#36312A] hover:border-[#C9BDA0] dark:hover:border-[#4C453B] cursor-text'
         }`}
       >
-        <span className="text-[#8A7A5C] dark:text-[#9E9281] mr-1.5 font-serif text-lg leading-7 select-none">‖</span>
+        {visualRows.map((rowSlice, rowIdx) => {
+          const isFirstRow = rowIdx === 0;
+          const isLastRow = rowIdx === visualRows.length - 1;
+          const rowCells = snap.cells.slice(rowSlice.startCell, rowSlice.endCell);
+          const openIsDouble =
+            isFirstRow || isCycleBoundaryBefore(rowSlice.startCell, cycleCellCount);
+          const closeIsDouble = isLastRow
+            ? !isBridge
+            : isCycleBoundaryBefore(rowSlice.endCell, cycleCellCount);
 
-        {units.length === 0 && (
-          <span className="inline-flex items-center gap-1.5 text-xs text-[#A09175] dark:text-[#8E8271] italic leading-7 mr-2">
-            {renderCaret(0)}
-            <span>Click here and type swaras (s r g m p d n ,)…</span>
-          </span>
-        )}
-
-        {snap.cells.map((cell, ci) => {
-          const runs = groupSnappedByUnderline(cell.units);
-          const isBad = !cell.conformant;
-          const isEmptyMissing = cell.units.length === 0 && cell.expected != null;
+          // Determine if the caret sits at the end of all units (place after the last non-empty cell or at end)
+          const lastNonEmptyGlobalIdx = snap.cells.reduce(
+            (acc, c, idx) => (c.units.length > 0 ? idx : acc),
+            -1,
+          );
+          const caretAtEndBelongsInRow =
+            snap.overflow.length === 0 &&
+            units.length > 0 &&
+            ((lastNonEmptyGlobalIdx >= rowSlice.startCell &&
+              lastNonEmptyGlobalIdx < rowSlice.endCell) ||
+              (lastNonEmptyGlobalIdx < 0 && isFirstRow));
 
           return (
-            <React.Fragment key={ci}>
-              {ci > 0 && (
-                <span
-                  className={`mx-1.5 font-serif text-lg leading-7 select-none ${
-                    isBad ? 'text-[#C96B6B] dark:text-[#E57E7E]' : 'text-[#8A7A5C] dark:text-[#9E9281]'
-                  }`}
-                >
-                  |
+            <div key={rowIdx} className="flex flex-wrap items-start gap-y-2">
+              <span className="text-[#8A7A5C] dark:text-[#9E9281] mr-1.5 font-serif text-lg leading-7 select-none">
+                {openIsDouble ? '‖' : '|'}
+              </span>
+
+              {isFirstRow && units.length === 0 && (
+                <span className="inline-flex items-center gap-1.5 text-xs text-[#A09175] dark:text-[#8E8271] italic leading-7 mr-2">
+                  {renderCaret(0)}
+                  <span>Click here and type swaras (s r g m p d n ,)…</span>
                 </span>
               )}
 
-              <div
-                title={cell.reason}
-                className={`flex flex-col items-stretch rounded-md transition-colors ${
-                  isBad
-                    ? 'bg-[#FDECEC] dark:bg-[#3A1E1E] border border-[#EAB6B6] dark:border-[#7C3A3A] px-1.5 py-0.5 -my-0.5'
-                    : 'px-0.5'
-                }`}
-              >
-                {/* Swara row */}
-                <div className="flex items-end min-h-[28px]">
-                  {isEmptyMissing ? (
-                    <span
-                      style={{ minWidth: `${Math.max(28, (cell.expected ?? 1) * 26)}px` }}
-                      className="inline-flex items-center justify-center text-[10px] font-mono text-[#C26A6A] dark:text-[#E88B8B] italic leading-6 select-none"
+              {rowCells.map((cell, localIdx) => {
+                const ci = rowSlice.startCell + localIdx;
+                const runs = groupSnappedByUnderline(cell.units);
+                const isBad = !cell.conformant;
+                const isOptionalGhost = Boolean(cell.isOptionalGhost);
+                const isEmptyMissing = cell.units.length === 0 && cell.expected != null;
+                const isCycleBar = localIdx > 0 && isCycleBoundaryBefore(ci, cycleCellCount);
+
+                return (
+                  <React.Fragment key={ci}>
+                    {localIdx > 0 && (
+                      <span
+                        className={`font-serif text-lg leading-7 select-none ${
+                          isCycleBar ? 'mx-2 font-semibold' : 'mx-1.5'
+                        } ${
+                          isBad
+                            ? 'text-[#C96B6B] dark:text-[#E57E7E]'
+                            : isOptionalGhost
+                              ? 'text-[#C9BDA0] dark:text-[#5B5349]'
+                              : isCycleBar
+                                ? 'text-[#5B5044] dark:text-[#C6BCAE]'
+                                : 'text-[#8A7A5C] dark:text-[#9E9281]'
+                        }`}
+                      >
+                        {isCycleBar ? '‖' : '|'}
+                      </span>
+                    )}
+
+                    <div
+                      title={cell.reason}
+                      className={`flex flex-col items-stretch rounded-md transition-colors ${
+                        isBad
+                          ? 'bg-[#FDECEC] dark:bg-[#3A1E1E] border border-[#EAB6B6] dark:border-[#7C3A3A] px-1.5 py-0.5 -my-0.5'
+                          : isOptionalGhost
+                            ? 'border border-dashed border-[#DFD4BC] dark:border-[#3A352E] px-1 py-0.5 -my-0.5 opacity-60'
+                            : 'px-0.5'
+                      }`}
                     >
-                      ···
-                    </span>
-                  ) : (
-                    runs.map((run, ri) => renderSwaraRun(run, ri))
-                  )}
-                </div>
+                      <div className="flex items-end min-h-[28px]">
+                        {isEmptyMissing ? (
+                          <span
+                            style={{ minWidth: `${Math.max(28, (cell.expected ?? 1) * 24)}px` }}
+                            className={`inline-flex items-center justify-center text-[10px] font-mono italic leading-6 select-none ${
+                              isOptionalGhost
+                                ? 'text-[#B5A78A] dark:text-[#6E6559]'
+                                : 'text-[#C26A6A] dark:text-[#E88B8B]'
+                            }`}
+                          >
+                            ···
+                          </span>
+                        ) : (
+                          runs.map((run, ri) => renderSwaraRun(run, ri))
+                        )}
+                        {caretAtEndBelongsInRow && ci === lastNonEmptyGlobalIdx && renderCaret(units.length)}
+                      </div>
 
-                {/* Locked inline Sahitya row */}
-                {!isEmptyMissing && renderSahityaRow(cell.units)}
+                      {!isEmptyMissing && renderSahityaRow(cell.units)}
 
-                {isBad && cell.expected != null && (
+                      {isBad && cell.expected != null && (
+                        <span className="text-[9px] font-mono text-[#A63A3A] dark:text-[#F49B9B] text-center leading-tight mt-0.5 select-none">
+                          {formatNum(cell.duration)}/{formatNum(cell.expected)}
+                        </span>
+                      )}
+                    </div>
+                  </React.Fragment>
+                );
+              })}
+
+              {!(isLastRow && isBridge) && (
+                <span
+                  className={`ml-1.5 font-serif text-lg leading-7 select-none ${
+                    isLastRow && snap.overflow.length > 0
+                      ? 'text-[#C96B6B] dark:text-[#E57E7E]'
+                      : 'text-[#8A7A5C] dark:text-[#9E9281]'
+                  }`}
+                >
+                  {closeIsDouble ? '‖' : '|'}
+                </span>
+              )}
+
+              {/* Overflow notes + their syllables (shown on final row) */}
+              {isLastRow && snap.overflow.length > 0 && (
+                <div
+                  title="Extra notes beyond the line's tāla capacity"
+                  className="ml-2 flex flex-col items-stretch bg-[#FDECEC] dark:bg-[#3A1E1E] border border-dashed border-[#D98282] dark:border-[#9E4A4A] rounded-md px-2 py-0.5 -my-0.5"
+                >
+                  <div className="flex items-end min-h-[28px]">
+                    {groupSnappedByUnderline(snap.overflow).map((run, ri) =>
+                      renderSwaraRun(run, ri),
+                    )}
+                    {renderCaret(units.length)}
+                  </div>
+                  {renderSahityaRow(snap.overflow)}
                   <span className="text-[9px] font-mono text-[#A63A3A] dark:text-[#F49B9B] text-center leading-tight mt-0.5 select-none">
-                    {formatNum(cell.duration)}/{formatNum(cell.expected)}
+                    +{formatNum(snap.overflow.reduce((s, o) => s + (DUR[o.unit.u] ?? 1), 0))} over
                   </span>
-                )}
-              </div>
-            </React.Fragment>
+                </div>
+              )}
+            </div>
           );
         })}
-
-        {snap.overflow.length === 0 && units.length > 0 && renderCaret(units.length)}
-
-        {!isBridge && (
-          <span
-            className={`ml-1.5 font-serif text-lg leading-7 select-none ${
-              snap.overflow.length > 0
-                ? 'text-[#C96B6B] dark:text-[#E57E7E]'
-                : 'text-[#8A7A5C] dark:text-[#9E9281]'
-            }`}
-          >
-            ‖
-          </span>
-        )}
-
-        {/* Overflow notes + their syllables */}
-        {snap.overflow.length > 0 && (
-          <div
-            title="Extra notes beyond the tāla cycle length"
-            className="ml-2 flex flex-col items-stretch bg-[#FDECEC] dark:bg-[#3A1E1E] border border-dashed border-[#D98282] dark:border-[#9E4A4A] rounded-md px-2 py-0.5 -my-0.5"
-          >
-            <div className="flex items-end min-h-[28px]">
-              {groupSnappedByUnderline(snap.overflow).map((run, ri) => renderSwaraRun(run, ri))}
-              {renderCaret(units.length)}
-            </div>
-            {renderSahityaRow(snap.overflow)}
-            <span className="text-[9px] font-mono text-[#A63A3A] dark:text-[#F49B9B] text-center leading-tight mt-0.5 select-none">
-              +{formatNum(snap.overflow.reduce((s, o) => s + (DUR[o.unit.u] ?? 1), 0))} over cycle
-            </span>
-          </div>
-        )}
       </div>
 
       <div className="text-[10px] text-[#8A7A5C] dark:text-[#9E9281] flex flex-wrap gap-x-3 gap-y-0.5 px-0.5">

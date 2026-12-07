@@ -1,4 +1,10 @@
 import { DUR, type CarnaticScore, type ScoreCell, type ScoreUnit } from '../types/score';
+import { getPatternArray } from './scoreMath';
+import {
+  computeTalaLayout,
+  getVisualRowSlicesForCells,
+  isCycleBoundaryBefore,
+} from './talaLayout';
 
 /**
  * Faithful TypeScript port of
@@ -134,11 +140,29 @@ function formatSwara(note: ScoreUnit): string {
   return ch;
 }
 
-function renderRow(cells: ScoreCell[], sahitya: boolean, closeBar = true): string {
-  const out: string[] = ['\\dpipe'];
+function renderRow(
+  cells: ScoreCell[],
+  sahitya: boolean,
+  options: {
+    openBar?: 'double' | 'single';
+    endBar?: 'double' | 'single' | 'none';
+    startCellIndex?: number;
+    cycleCellCount?: number;
+  } = {},
+): string {
+  const {
+    openBar = 'double',
+    endBar = 'double',
+    startCellIndex = 0,
+    cycleCellCount = 0,
+  } = options;
+  const out: string[] = [openBar === 'double' ? '\\dpipe' : '\\pipe'];
 
-  cells.forEach((cell, ci) => {
-    if (ci > 0) out.push('\\pipe');
+  cells.forEach((cell, localIdx) => {
+    const globalIdx = startCellIndex + localIdx;
+    if (localIdx > 0) {
+      out.push(isCycleBoundaryBefore(globalIdx, cycleCellCount) ? '\\dpipe' : '\\pipe');
+    }
     if (cell.length === 0) return;
 
     const runs: ScoreUnit[][] = [];
@@ -176,11 +200,16 @@ function renderRow(cells: ScoreCell[], sahitya: boolean, closeBar = true): strin
     }
   });
 
-  if (closeBar) out.push('\\dpipe');
+  if (endBar === 'double') out.push('\\dpipe');
+  else if (endBar === 'single') out.push('\\pipe');
   return out.join('');
 }
 
 export function renderScoreToLatex(score: CarnaticScore): string {
+  const cyclePattern = getPatternArray(score);
+  const layout = computeTalaLayout(cyclePattern, score.cycles_per_line);
+  const cycleCellCount = layout.cyclePattern.length;
+
   const sahLines = (score.sahitya || []).map((sec) => {
     const joined = sec.lines.map((l) => toLatexAccents(l)).join('\\ $|$\\ ');
     return `\\emph{${toLatexAccents(sec.section)}}\\quad ${joined}\\ $\\|$\\\\[3pt]`;
@@ -196,13 +225,42 @@ export function renderScoreToLatex(score: CarnaticScore): string {
     }
     const num = b.number ? `${b.number}.` : '';
     const closeBar = b.close_bar !== false;
-    let sahityaRow = renderRow(b.cells, true, closeBar);
-    if (b.trailing_note) {
-      sahityaRow += `\\quad\\textit{(${toLatexAccents(b.trailing_note)})}`;
-    }
-    bodyLines.push(
-      `\\sangati{${num}}{${renderRow(b.cells, false, closeBar)}}{${sahityaRow}}`,
-    );
+    const slices =
+      closeBar && b.cells.length > 0
+        ? getVisualRowSlicesForCells(b.cells.length, layout)
+        : [{ startCell: 0, endCell: b.cells.length }];
+
+    slices.forEach((slice, rowIdx) => {
+      const isFirst = rowIdx === 0;
+      const isLast = rowIdx === slices.length - 1;
+      const sliceCells = b.cells.slice(slice.startCell, slice.endCell);
+      const openBar: 'double' | 'single' =
+        isFirst || isCycleBoundaryBefore(slice.startCell, cycleCellCount) ? 'double' : 'single';
+      const endBar: 'double' | 'single' | 'none' = isLast
+        ? closeBar
+          ? 'double'
+          : 'none'
+        : isCycleBoundaryBefore(slice.endCell, cycleCellCount)
+          ? 'double'
+          : 'single';
+
+      const swaraRow = renderRow(sliceCells, false, {
+        openBar,
+        endBar,
+        startCellIndex: slice.startCell,
+        cycleCellCount,
+      });
+      let sahityaRow = renderRow(sliceCells, true, {
+        openBar,
+        endBar,
+        startCellIndex: slice.startCell,
+        cycleCellCount,
+      });
+      if (isLast && b.trailing_note) {
+        sahityaRow += `\\quad\\textit{(${toLatexAccents(b.trailing_note)})}`;
+      }
+      bodyLines.push(`\\sangati{${isFirst ? num : ''}}{${swaraRow}}{${sahityaRow}}`);
+    });
   }
 
   const ragaNote = score.raga_note?.trim() || '';

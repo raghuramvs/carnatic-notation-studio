@@ -53,10 +53,16 @@ export interface CarnaticScore {
   tala: string;
   arohana: string;
   avarohana: string;
-  /** Expected akshara count per cell position (array for arbitrary divisions, or scalar) */
+  /** Expected akshara count per cell position in a SINGLE āvarta */
   cell_aksharas?: number[] | number;
   /** Legacy uniform scalar fallback recognized by render_notation.py */
   aksharas_per_cell?: number;
+  /**
+   * Optional override for how many āvartas (cycles) are placed on one line.
+   * When omitted, the app chooses automatically based on cycle length
+   * (<=4 -> 4/line, 5..7 -> 2/line, 8..18 -> 1/line, >18 -> split across rows).
+   */
+  cycles_per_line?: number;
   grid_note?: string;
   sahitya?: SahityaSection[];
   blocks: ScoreBlock[];

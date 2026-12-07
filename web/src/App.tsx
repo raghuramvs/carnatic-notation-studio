@@ -20,6 +20,7 @@ import {
   scaffoldEduppuBridge,
   slugifyFilename,
 } from './utils/scoreMath';
+import { computeTalaLayout } from './utils/talaLayout';
 import { renderScoreToLatex } from './utils/latexExport';
 import { useHistory } from './utils/useHistory';
 import { useTheme } from './utils/useTheme';
@@ -113,6 +114,10 @@ export default function App() {
     [score],
   );
   const patternArray = useMemo(() => (score ? getPatternArray(score) : []), [score]);
+  const activeLayout = useMemo(
+    () => computeTalaLayout(patternArray, score?.cycles_per_line),
+    [patternArray, score?.cycles_per_line],
+  );
 
   // Track dirty state relative to last saved/loaded snapshot
   useEffect(() => {
@@ -436,7 +441,8 @@ export default function App() {
       if (!prev) return prev;
       const blocks = deepClone(prev.blocks);
       const pat = getPatternArray(prev);
-      const fresh = scaffoldBlock(pat, { number: nextSangatiNumber(blocks, bi) });
+      const layout = computeTalaLayout(pat, prev.cycles_per_line);
+      const fresh = scaffoldBlock(layout.linePattern, { number: nextSangatiNumber(blocks, bi) });
       blocks.splice(bi + 1, 0, fresh);
       return { ...prev, blocks };
     });
@@ -457,7 +463,8 @@ export default function App() {
       if (!prev) return prev;
       const blocks = deepClone(prev.blocks);
       const pat = getPatternArray(prev);
-      blocks.push(scaffoldBlock(pat, { number: nextSangatiNumber(blocks) }));
+      const layout = computeTalaLayout(pat, prev.cycles_per_line);
+      blocks.push(scaffoldBlock(layout.linePattern, { number: nextSangatiNumber(blocks) }));
       return { ...prev, blocks };
     });
   }
@@ -657,6 +664,7 @@ export default function App() {
                       index={bi}
                       totalBlocks={score.blocks.length}
                       pattern={getExpectedPattern(score, block.cells.length)}
+                      cyclesPerLine={score.cycles_per_line}
                       allowedSwaras={allowedSwaras}
                       sahityaHeader={score.sahitya}
                       onChange={(nb) => updateBlock(bi, nb)}
@@ -672,6 +680,7 @@ export default function App() {
                       index={bi}
                       totalBlocks={score.blocks.length}
                       pattern={getExpectedPattern(score, block.cells.length)}
+                      cyclesPerLine={score.cycles_per_line}
                       allowedSwaras={allowedSwaras}
                       onChange={(nb) => updateBlock(bi, nb)}
                       onDuplicate={() => duplicateBlock(bi)}
@@ -689,7 +698,7 @@ export default function App() {
                     className="flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-[#D8CBAE] dark:border-[#453E36] text-sm text-[#7A6A4E] dark:text-[#A39684] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-white/60 dark:hover:bg-[#221F1B] transition-colors cursor-pointer"
                   >
                     <Plus size={16} /> Add sangati line (
-                    {patternArray.length > 0 ? `${patternArray.length} cells` : 'tāla grid'})
+                    {activeLayout.linePattern.length > 0 ? activeLayout.summary : 'tāla grid'})
                   </button>
 
                   <button

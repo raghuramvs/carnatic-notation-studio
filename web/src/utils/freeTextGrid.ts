@@ -8,6 +8,7 @@ import {
   type UnderlineLevel,
 } from '../types/score';
 import { deepClone, isRestToken, unitDuration } from './scoreMath';
+import { computeTalaLayout, type TalaLineLayout } from './talaLayout';
 
 const EPS = 1e-6;
 
@@ -104,7 +105,10 @@ export function flattenBlockForFreeText(
 ): ScoreUnit[] {
   const units: ScoreUnit[] = [];
   block.cells.forEach((cell, ci) => {
-    const expected = block.close_bar !== false && pattern ? (pattern[ci] ?? null) : null;
+    const expected =
+      block.close_bar !== false && pattern && pattern.length > 0
+        ? (pattern[ci % pattern.length] ?? null)
+        : null;
     const expanded = expandRestsInCell(cell, expected);
     for (const u of expanded) {
       const cleaned = sanitizeFreeTextNote(u.n);
@@ -148,42 +152,56 @@ export interface SnappedUnit {
 
 export interface SnappedCell {
   cellIndex: number;
+  /** 0-based cycle index within a multi-cycle line */
+  cycleIndex: number;
   expected: number | null;
   units: SnappedUnit[];
   duration: number;
   /** True if cell duration == expected AND no unit straddles into or out of this cell */
   conformant: boolean;
+  /**
+   * True for empty cells in an unused trailing cycle of a multi-cycle line
+   * when all preceding cycles are cleanly completed (rendered as subtle neutral
+   * placeholders rather than red errors).
+   */
+  isOptionalGhost?: boolean;
   reason?: string;
 }
 
 export interface GridSnapResult {
   cells: SnappedCell[];
-  /** Units that spill past the full āvarta cycle total */
+  /** Units that spill past the full line's multi-cycle capacity */
   overflow: SnappedUnit[];
   totalDuration: number;
+  /** Expected aksharas for the currently targeted number of cycles (1..cyclesPerLine) */
   expectedCycleDuration: number | null;
-  /** True when cycle total matches AND every cell conforms with zero straddles/overflow */
+  /** Full multi-cycle line layout (cyclesPerLine, split rows, barlines) */
+  layout: TalaLineLayout;
+  /** Number of complete cycles currently occupied (1..cyclesPerLine), or 0 if empty */
+  activeCycles: number;
+  /** True when cycle total matches AND every active cell conforms with zero straddles/overflow */
   canSnapCleanly: boolean;
-  /** True when cycle total matches expected (ignoring bridge lines) */
+  /** True when total duration equals an exact whole multiple (1..cyclesPerLine) of cycleAksharas */
   cycleConformant: boolean;
   /** Canonical ScoreCell[] ready to store in block.cells */
   toScoreCells: () => ScoreCell[];
 }
 
 /**
- * Snaps a flat stream of swara units onto a tāla's `cell_aksharas` grid using
- * cumulative beat intervals, detecting underfilled cells, overfilled cells,
- * boundary-straddling notes, and cycle overflow.
+ * Snaps a flat stream of swara units onto a tāla's smart multi-cycle / split-row
+ * layout using cumulative beat intervals, detecting underfilled cells, overfilled
+ * cells, boundary-straddling notes, and cycle overflow.
  */
 export function snapUnitsToGrid(
   units: ScoreUnit[],
-  pattern: number[] | null,
-  options: { isBridge?: boolean } = {},
+  cyclePattern: number[] | null,
+  options: { isBridge?: boolean; cyclesPerLine?: number | null } = {},
 ): GridSnapResult {
   const totalDuration = units.reduce((sum, u) => sum + unitDuration(u), 0);
+  const layout = computeTalaLayout(cyclePattern, options.cyclesPerLine);
 
   // No pattern or eduppu bridge line -> single freeform cell, always conformant
-  if (options.isBridge || !pattern || pattern.length === 0) {
+  if (options.isBridge || layout.linePattern.length === 0) {
     let t = 0;
     const snappedUnits: SnappedUnit[] = units.map((unit, flatIndex) => {
       const dur = unitDuration(unit);
@@ -199,6 +217,7 @@ export function snapUnitsToGrid(
     });
     const singleCell: SnappedCell = {
       cellIndex: 0,
+      cycleIndex: 0,
       expected: null,
       units: snappedUnits,
       duration: totalDuration,
@@ -209,22 +228,28 @@ export function snapUnitsToGrid(
       overflow: [],
       totalDuration,
       expectedCycleDuration: null,
+      layout,
+      activeCycles: 1,
       canSnapCleanly: true,
       cycleConformant: true,
-      toScoreCells: () => [units.length > 0 ? deepClone(units) : [{ n: ',', u: 0, oct: '', syl: '' }]],
+      toScoreCells: () => (units.length > 0 ? [deepClone(units)] : []),
     };
   }
 
-  // Compute cumulative cell boundaries [B_0, B_1, ..., B_k]
+  const linePattern = layout.linePattern;
+  const cycleCellCount = layout.cyclePattern.length;
+  const cycleTotal = layout.cycleAksharas;
+  const lineTotal = layout.lineAksharas;
+
+  // Compute cumulative cell boundaries [B_0, B_1, ..., B_k] across the full line
   const boundaries: number[] = [0];
-  for (const ak of pattern) {
+  for (const ak of linePattern) {
     boundaries.push(boundaries[boundaries.length - 1] + ak);
   }
-  const cycleTotal = boundaries[boundaries.length - 1];
 
-  const buckets: SnappedUnit[][] = pattern.map(() => []);
+  const buckets: SnappedUnit[][] = linePattern.map(() => []);
   const overflow: SnappedUnit[] = [];
-  const bleedIntoCell: boolean[] = pattern.map(() => false);
+  const bleedIntoCell: boolean[] = linePattern.map(() => false);
 
   let t = 0;
   units.forEach((unit, flatIndex) => {
@@ -233,14 +258,13 @@ export function snapUnitsToGrid(
     const end = t + dur;
     t = end;
 
-    if (start >= cycleTotal - EPS) {
+    if (start >= lineTotal - EPS) {
       overflow.push({ unit, flatIndex, start, end, straddlesBoundary: false });
       return;
     }
 
-    // Find which cell `start` falls into: boundaries[ci] <= start < boundaries[ci+1]
     let ci = 0;
-    while (ci < pattern.length - 1 && start >= boundaries[ci + 1] - EPS) {
+    while (ci < linePattern.length - 1 && start >= boundaries[ci + 1] - EPS) {
       ci += 1;
     }
 
@@ -249,8 +273,7 @@ export function snapUnitsToGrid(
     buckets[ci].push({ unit, flatIndex, start, end, straddlesBoundary: straddles });
 
     if (straddles) {
-      // Mark every subsequent cell that this straddling note bleeds into
-      for (let nextCi = ci + 1; nextCi < pattern.length; nextCi++) {
+      for (let nextCi = ci + 1; nextCi < linePattern.length; nextCi++) {
         if (end > boundaries[nextCi] + EPS) {
           bleedIntoCell[nextCi] = true;
         }
@@ -258,16 +281,37 @@ export function snapUnitsToGrid(
     }
   });
 
-  const cells: SnappedCell[] = pattern.map((expected, ci) => {
+  // Determine how many cycles the user has actively entered into (1..cyclesPerLine).
+  // E.g. in 2-cycle Rūpaka (6 + 6 = 12):
+  //   0..6 aksharas -> activeCycles = 1 (cycle 2 cells remain subtle optional ghosts!)
+  //   >6 aksharas   -> activeCycles = 2 (cycle 2 cells participate in conformance checking!)
+  const activeCycles =
+    totalDuration <= EPS
+      ? layout.cyclesPerLine
+      : Math.min(layout.cyclesPerLine, Math.max(1, Math.ceil((totalDuration - EPS) / cycleTotal)));
+  const activeExpectedDuration = activeCycles * cycleTotal;
+
+  const cells: SnappedCell[] = linePattern.map((expected, ci) => {
+    const cycleIndex = Math.floor(ci / cycleCellCount);
     const cellUnits = buckets[ci];
     const duration = cellUnits.reduce((sum, su) => sum + unitDuration(su.unit), 0);
     const hasStraddle = cellUnits.some((su) => su.straddlesBoundary);
     const hasBleedIn = bleedIntoCell[ci];
+
+    // Unused trailing cycle in a multi-cycle line when user stopped cleanly at an earlier cycle
+    const isOptionalGhost =
+      totalDuration > EPS &&
+      cycleIndex >= activeCycles &&
+      cellUnits.length === 0 &&
+      !hasBleedIn;
+
     const sumMatches = Math.abs(duration - expected) <= EPS;
-    const conformant = sumMatches && !hasStraddle && !hasBleedIn;
+    const conformant = isOptionalGhost ? true : sumMatches && !hasStraddle && !hasBleedIn;
 
     let reason: string | undefined;
-    if (hasStraddle) {
+    if (isOptionalGhost) {
+      reason = `Optional cycle ${cycleIndex + 1} (${formatNum(expected)} aksharas)`;
+    } else if (hasStraddle) {
       reason = `Note crosses cell boundary (${formatNum(duration)}/${formatNum(expected)})`;
     } else if (hasBleedIn) {
       reason = `Previous cell bleeds into cell ${ci + 1}`;
@@ -277,15 +321,18 @@ export function snapUnitsToGrid(
 
     return {
       cellIndex: ci,
+      cycleIndex,
       expected,
       units: cellUnits,
       duration,
       conformant,
+      isOptionalGhost,
       reason,
     };
   });
 
-  const cycleConformant = Math.abs(totalDuration - cycleTotal) <= EPS;
+  const cycleConformant =
+    totalDuration > EPS && Math.abs(totalDuration - activeExpectedDuration) <= EPS;
   const canSnapCleanly =
     cycleConformant && overflow.length === 0 && cells.every((c) => c.conformant);
 
@@ -293,7 +340,9 @@ export function snapUnitsToGrid(
     cells,
     overflow,
     totalDuration,
-    expectedCycleDuration: cycleTotal,
+    expectedCycleDuration: activeExpectedDuration,
+    layout,
+    activeCycles,
     canSnapCleanly,
     cycleConformant,
     toScoreCells: () => {

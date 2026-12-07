@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { ScoreBlock, ScoreCell } from '../types/score';
 import { deepClone, scaffoldCell } from '../utils/scoreMath';
+import { computeTalaLayout } from '../utils/talaLayout';
 import { CellEditor } from './CellEditor';
 import { TypesetRow } from './TypesetRow';
 
@@ -18,6 +19,7 @@ interface BlockCardProps {
   index: number;
   totalBlocks: number;
   pattern: number[] | null;
+  cyclesPerLine?: number;
   allowedSwaras: Set<string> | null;
   onChange: (nextBlock: ScoreBlock) => void;
   onDuplicate: () => void;
@@ -31,6 +33,7 @@ export function BlockCard({
   index,
   totalBlocks,
   pattern,
+  cyclesPerLine,
   allowedSwaras,
   onChange,
   onDuplicate,
@@ -39,6 +42,7 @@ export function BlockCard({
   onRemove,
 }: BlockCardProps) {
   const [open, setOpen] = useState(true);
+  const layout = computeTalaLayout(pattern, cyclesPerLine);
 
   function updateField<K extends keyof ScoreBlock>(field: K, value: ScoreBlock[K]) {
     onChange({ ...block, [field]: value });
@@ -51,7 +55,7 @@ export function BlockCard({
   }
 
   function addCell() {
-    const nextExpected = pattern?.[block.cells.length] ?? 1;
+    const nextExpected = layout.linePattern[block.cells.length] ?? pattern?.[0] ?? 1;
     onChange({
       ...block,
       cells: [...deepClone(block.cells), scaffoldCell(nextExpected, ',')],
@@ -188,6 +192,7 @@ export function BlockCard({
           <TypesetRow
             cells={block.cells}
             pattern={pattern}
+            cyclesPerLine={cyclesPerLine}
             closeBar={block.close_bar}
             trailingNote={block.trailing_note}
           />
@@ -199,7 +204,7 @@ export function BlockCard({
               <CellEditor
                 key={ci}
                 cell={cell}
-                expected={isBridge ? null : (pattern?.[ci] ?? null)}
+                expected={isBridge ? null : (layout.linePattern[ci] ?? null)}
                 allowedSwaras={allowedSwaras}
                 blockIndex={index}
                 cellIndex={ci}
@@ -227,6 +232,7 @@ export function BlockCard({
             <TypesetRow
               cells={block.cells}
               pattern={pattern}
+              cyclesPerLine={cyclesPerLine}
               closeBar={block.close_bar}
               trailingNote={block.trailing_note}
             />

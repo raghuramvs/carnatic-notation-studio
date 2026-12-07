@@ -3,6 +3,7 @@ import { X, FolderPlus, AlertCircle } from 'lucide-react';
 import type { CarnaticScore } from '../types/score';
 import { RAGA_PRESETS, TALA_PRESETS } from '../data/presets';
 import { createNewScore } from '../utils/scoreMath';
+import { computeTalaLayout } from '../utils/talaLayout';
 
 interface NewScoreModalProps {
   open: boolean;
@@ -33,6 +34,7 @@ export function NewScoreModal({
   const [talaPresetId, setTalaPresetId] = useState(defaultTala.id);
   const [tala, setTala] = useState(defaultTala.tala);
   const [patternText, setPatternText] = useState(defaultTala.cell_aksharas.join(', '));
+  const [cyclesOverride, setCyclesOverride] = useState<'auto' | '1' | '2' | '3' | '4'>('auto');
   const [gridNote, setGridNote] = useState(defaultTala.grid_note);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
@@ -41,6 +43,7 @@ export function NewScoreModal({
     if (open) {
       setProjectName('');
       setTitle('');
+      setCyclesOverride('auto');
       setError('');
     }
   }, [open]);
@@ -93,6 +96,7 @@ export function NewScoreModal({
         arohana,
         avarohana,
         cell_aksharas: parsePattern(patternText),
+        ...(cyclesOverride !== 'auto' ? { cycles_per_line: Number(cyclesOverride) } : {}),
         grid_note: gridNote,
       });
       await onCreate(cleanProjectName, score);
@@ -106,6 +110,11 @@ export function NewScoreModal({
 
   const parsedPreview = parsePattern(patternText);
   const totalAksharas = parsedPreview.reduce((a, b) => a + b, 0);
+  const autoLayout = computeTalaLayout(parsedPreview, null);
+  const activeLayout = computeTalaLayout(
+    parsedPreview,
+    cyclesOverride === 'auto' ? null : Number(cyclesOverride),
+  );
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -230,10 +239,10 @@ export function NewScoreModal({
           <label className="flex flex-col gap-1">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
-                Cell Akshara Pattern (comma-separated)
+                Cell Akshara Pattern (1 āvarta, comma-separated)
               </span>
               <span className="text-[11px] text-[#7A6A4E] dark:text-[#A39684]">
-                {parsedPreview.length} cells · {totalAksharas} aksharas
+                {parsedPreview.length} cells · {totalAksharas} aksharas / cycle
               </span>
             </div>
             <input
@@ -241,6 +250,28 @@ export function NewScoreModal({
               onChange={(e) => setPatternText(e.target.value)}
               className="px-2.5 py-1.5 text-xs font-mono bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#E4D9C2] dark:border-[#36312A] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
             />
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
+                Line Layout
+              </span>
+              <span className="text-[11px] text-[#1F4B4C] dark:text-[#66C2C4] font-medium">
+                {activeLayout.summary}
+              </span>
+            </div>
+            <select
+              value={cyclesOverride}
+              onChange={(e) => setCyclesOverride(e.target.value as 'auto' | '1' | '2' | '3' | '4')}
+              className="px-2.5 py-1.5 text-xs border border-[#E4D9C2] dark:border-[#36312A] rounded-md bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
+            >
+              <option value="auto">Auto ({autoLayout.summary})</option>
+              <option value="1">1 cycle / line</option>
+              <option value="2">2 cycles / line</option>
+              <option value="3">3 cycles / line</option>
+              <option value="4">4 cycles / line</option>
+            </select>
           </label>
 
           {error && (

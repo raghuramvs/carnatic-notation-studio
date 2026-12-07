@@ -105,6 +105,7 @@ export function FullScoreView({ score, onDownloadLatex }: FullScoreViewProps) {
                   <TypesetRow
                     cells={block.cells}
                     pattern={getExpectedPattern(score, block.cells.length)}
+                    cyclesPerLine={score.cycles_per_line}
                     closeBar={block.close_bar}
                     trailingNote={block.trailing_note}
                     aksharaPx={32}

@@ -60,7 +60,7 @@ describe('freeTextGrid — snap to grid & conformance', () => {
   it('snaps uniform and unequal chapu patterns cleanly', () => {
     const chapu = snapUnitsToGrid(makeUnits('SRGMPDN', 0), [3, 2, 2]);
     expect(chapu.canSnapCleanly).toBe(true);
-    expect(chapu.cells.map((c) => c.units.map((u) => u.unit.n).join(''))).toEqual([
+    expect(chapu.toScoreCells().map((c) => c.map((u) => u.n).join(''))).toEqual([
       'SRG',
       'MP',
       'DN',
@@ -85,13 +85,13 @@ describe('freeTextGrid — snap to grid & conformance', () => {
   });
 
   it('highlights underfilled lines and cycle overflow separately', () => {
-    const short = snapUnitsToGrid(makeUnits('SRG', 0), [2, 2]);
+    const short = snapUnitsToGrid(makeUnits('SRG', 0), [2, 2], { cyclesPerLine: 1 });
     expect(short.cycleConformant).toBe(false);
     expect(short.canSnapCleanly).toBe(false);
     expect(short.cells[0].conformant).toBe(true);
     expect(short.cells[1].conformant).toBe(false);
 
-    const over = snapUnitsToGrid(makeUnits('SRGMP', 0), [2, 2]);
+    const over = snapUnitsToGrid(makeUnits('SRGMP', 0), [2, 2], { cyclesPerLine: 1 });
     expect(over.cycleConformant).toBe(false);
     expect(over.cells[0].conformant).toBe(true);
     expect(over.cells[1].conformant).toBe(true);
@@ -139,5 +139,30 @@ describe('freeTextGrid — snap to grid & conformance', () => {
     expect(resolveInheritedUnderline(afterDeleteN, 2, 2, 1)).toBe(1);
     // Empty line with no pending deleted underline -> defaults to 0
     expect(resolveInheritedUnderline([], 0, 0, null)).toBe(0);
+  });
+
+  it('supports multi-cycle lines (e.g. 2 cycles of Rupaka [2, 4]) cleanly', () => {
+    // 1 complete cycle (6 aksharas) -> snaps cleanly, cycle 2 cells are optional ghosts (not red)
+    const oneCycle = snapUnitsToGrid(makeUnits('SRGMPD', 0), [2, 4]);
+    expect(oneCycle.layout.cyclesPerLine).toBe(2);
+    expect(oneCycle.activeCycles).toBe(1);
+    expect(oneCycle.canSnapCleanly).toBe(true);
+    expect(oneCycle.cells[2].isOptionalGhost).toBe(true);
+    expect(oneCycle.cells[2].conformant).toBe(true);
+
+    // 1.5 cycles (9 aksharas) -> cycle 1 clean, cycle 2 incomplete & nonconformant
+    const partialSecond = snapUnitsToGrid(makeUnits('SRGMPDNSR', 0), [2, 4]);
+    expect(partialSecond.activeCycles).toBe(2);
+    expect(partialSecond.canSnapCleanly).toBe(false);
+    expect(partialSecond.cells[0].conformant).toBe(true);
+    expect(partialSecond.cells[1].conformant).toBe(true);
+    expect(partialSecond.cells[2].conformant).toBe(true);
+    expect(partialSecond.cells[3].conformant).toBe(false);
+
+    // 2 complete cycles (12 aksharas) -> all 4 cells snap cleanly
+    const twoCycles = snapUnitsToGrid(makeUnits('SRGMPDNSRGMP', 0), [2, 4]);
+    expect(twoCycles.activeCycles).toBe(2);
+    expect(twoCycles.canSnapCleanly).toBe(true);
+    expect(twoCycles.toScoreCells().length).toBe(4);
   });
 });

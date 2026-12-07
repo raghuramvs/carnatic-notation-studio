@@ -8,6 +8,7 @@ import {
   type ScoreUnit,
   type UnderlineLevel,
 } from '../types/score';
+import { computeTalaLayout } from './talaLayout';
 
 export function deepClone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value));
@@ -108,8 +109,13 @@ export function createNewScore(params: {
   arohana: string;
   avarohana: string;
   cell_aksharas: number[];
+  cycles_per_line?: number;
   grid_note?: string;
 }): CarnaticScore {
+  const cyclePattern =
+    params.cell_aksharas.length > 0 ? params.cell_aksharas : [1, 1, 1, 1, 1, 1, 1, 1];
+  const layout = computeTalaLayout(cyclePattern, params.cycles_per_line);
+
   return {
     title: params.title.trim() || 'Untitled Krithi',
     raga: params.raga.trim(),
@@ -117,7 +123,8 @@ export function createNewScore(params: {
     tala: params.tala.trim(),
     arohana: params.arohana.trim(),
     avarohana: params.avarohana.trim(),
-    cell_aksharas: params.cell_aksharas.length > 0 ? params.cell_aksharas : [1, 1, 1, 1, 1, 1, 1, 1],
+    cell_aksharas: cyclePattern,
+    ...(params.cycles_per_line ? { cycles_per_line: params.cycles_per_line } : {}),
     grid_note: params.grid_note?.trim() || '',
     sahitya: [
       { section: 'Pallavi', lines: [''] },
@@ -125,7 +132,7 @@ export function createNewScore(params: {
       { section: 'Caraṇa', lines: [''] },
     ],
     blocks: [
-      scaffoldBlock(params.cell_aksharas, { section: 'Pallavi', number: '1' }),
+      scaffoldBlock(layout.linePattern, { section: 'Pallavi', number: '1' }),
     ],
     notes: [],
   };
@@ -172,7 +179,8 @@ export function auditScore(score: CarnaticScore): ScoreAuditSummary {
   let unresolvedMarks = 0;
 
   for (const block of score.blocks) {
-    const pat = getExpectedPattern(score, block.cells.length);
+    const cyclePat = getExpectedPattern(score, block.cells.length);
+    const layout = computeTalaLayout(cyclePat, score.cycles_per_line);
     // Eduppu bridge lines (close_bar === false) intentionally hold a fragment, not a full āvarta.
     const checkBridge = block.close_bar !== false;
 
@@ -187,11 +195,11 @@ export function auditScore(score: CarnaticScore): ScoreAuditSummary {
         }
       }
 
-      if (!checkBridge || !pat) return;
+      if (!checkBridge || layout.linePattern.length === 0) return;
       checkedCells += 1;
-      const expected = pat[ci];
+      const expected = layout.linePattern[ci];
       if (expected == null) {
-        // Overflow cell beyond the tāla's cell_aksharas pattern
+        // Overflow cell beyond the line's multi-cycle pattern
         badCells += 1;
         return;
       }
@@ -256,6 +264,9 @@ export function parseScoreJson(rawText: string): CarnaticScore {
     ...(parsed.cell_aksharas !== undefined ? { cell_aksharas: parsed.cell_aksharas } : {}),
     ...(parsed.aksharas_per_cell !== undefined
       ? { aksharas_per_cell: parsed.aksharas_per_cell }
+      : {}),
+    ...(typeof parsed.cycles_per_line === 'number' && parsed.cycles_per_line > 0
+      ? { cycles_per_line: parsed.cycles_per_line }
       : {}),
     ...(typeof parsed.grid_note === 'string' ? { grid_note: parsed.grid_note } : {}),
     sahitya: Array.isArray(parsed.sahitya) ? parsed.sahitya : [],

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Plus, Trash2, Sparkles } from 'lucide-react';
 import type { CarnaticScore, SahityaSection } from '../types/score';
 import { RAGA_PRESETS, TALA_PRESETS } from '../data/presets';
 import { deepClone, getPatternArray } from '../utils/scoreMath';
+import { computeTalaLayout } from '../utils/talaLayout';
 
 interface MetadataPanelProps {
   score: CarnaticScore;
@@ -13,6 +14,8 @@ export function MetadataPanel({ score, onChange }: MetadataPanelProps) {
   const [open, setOpen] = useState(true);
   const pattern = getPatternArray(score);
   const avartaTotal = pattern.reduce((sum, n) => sum + n, 0);
+  const autoLayout = computeTalaLayout(pattern, null);
+  const activeLayout = computeTalaLayout(pattern, score.cycles_per_line);
 
   function updateField<K extends keyof CarnaticScore>(field: K, value: CarnaticScore[K]) {
     onChange({ ...score, [field]: value });
@@ -86,7 +89,7 @@ export function MetadataPanel({ score, onChange }: MetadataPanelProps) {
         </span>
         <span className="text-[11px] font-normal normal-case tracking-normal text-[#8A7A5C] dark:text-[#9E9281]">
           {pattern.length > 0
-            ? `[${pattern.join(', ')}] = ${avartaTotal} aksharas`
+            ? `[${pattern.join(', ')}] · ${activeLayout.summary}`
             : 'no tāla pattern set'}
         </span>
       </button>
@@ -199,6 +202,35 @@ export function MetadataPanel({ score, onChange }: MetadataPanelProps) {
               >
                 <Plus size={12} /> add cell
               </button>
+            </div>
+
+            {/* Smart Line Layout (Cycles per line / Split rows) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <label className="flex items-center gap-2 text-xs text-[#5B5044] dark:text-[#C6BCAE]">
+                <span className="text-[10px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
+                  Line layout
+                </span>
+                <select
+                  value={score.cycles_per_line ? String(score.cycles_per_line) : 'auto'}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    onChange({
+                      ...score,
+                      cycles_per_line: v === 'auto' ? undefined : Number(v),
+                    });
+                  }}
+                  className="text-xs bg-white dark:bg-[#1B1916] border border-[#D8CBAE] dark:border-[#453E36] rounded-md px-2 py-1 text-[#2A2420] dark:text-[#EFEAE0] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
+                >
+                  <option value="auto">Auto ({autoLayout.summary})</option>
+                  <option value="1">1 cycle / line</option>
+                  <option value="2">2 cycles / line</option>
+                  <option value="3">3 cycles / line</option>
+                  <option value="4">4 cycles / line</option>
+                </select>
+              </label>
+              <span className="text-[11px] text-[#7A6A4E] dark:text-[#A39684]">
+                Active: <strong>{activeLayout.summary}</strong>
+              </span>
             </div>
           </div>
 

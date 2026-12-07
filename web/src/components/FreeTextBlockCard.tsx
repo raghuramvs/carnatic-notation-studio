@@ -28,6 +28,7 @@ interface FreeTextBlockCardProps {
   index: number;
   totalBlocks: number;
   pattern: number[] | null;
+  cyclesPerLine?: number;
   allowedSwaras: Set<string> | null;
   sahityaHeader?: SahityaSection[];
   onChange: (nextBlock: ScoreBlock) => void;
@@ -42,6 +43,7 @@ export function FreeTextBlockCard({
   index,
   totalBlocks,
   pattern,
+  cyclesPerLine,
   allowedSwaras,
   sahityaHeader = [],
   onChange,
@@ -99,7 +101,7 @@ export function FreeTextBlockCard({
   }
 
   function commitUnits(nextUnits: ScoreUnit[]) {
-    const snapped = snapUnitsToGrid(nextUnits, pattern, { isBridge });
+    const snapped = snapUnitsToGrid(nextUnits, pattern, { isBridge, cyclesPerLine });
     onChange({
       ...block,
       cells: snapped.toScoreCells(),
@@ -229,6 +231,7 @@ export function FreeTextBlockCard({
           <TypesetRow
             cells={block.cells}
             pattern={pattern}
+            cyclesPerLine={cyclesPerLine}
             closeBar={block.close_bar}
             trailingNote={block.trailing_note}
           />
@@ -239,6 +242,7 @@ export function FreeTextBlockCard({
             blockIndex={index}
             units={flatUnits}
             pattern={pattern}
+            cyclesPerLine={cyclesPerLine}
             isBridge={isBridge}
             allowedSwaras={allowedSwaras}
             pendingSyllable={pendingSyllable}
