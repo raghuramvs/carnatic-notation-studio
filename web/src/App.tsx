@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Trash2, Info, CornerDownRight } from 'lucide-react';
+import {
+  Plus,
+  Trash2,
+  Info,
+  CornerDownRight,
+  Music2,
+  FolderPlus,
+  Upload,
+  Folder,
+} from 'lucide-react';
 import type { CarnaticScore, ScoreBlock } from './types/score';
-import { SAMPLE_SCORE } from './data/sampleScore';
 import {
   auditScore,
   deepClone,
@@ -78,7 +86,7 @@ export default function App() {
     redo,
     canUndo,
     canRedo,
-  } = useHistory<CarnaticScore>(() => deepClone(SAMPLE_SCORE));
+  } = useHistory<CarnaticScore | null>(null);
 
   const [viewMode, setViewMode] = useState<ViewMode>('freetext');
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -97,17 +105,18 @@ export default function App() {
   const [bannerMessage, setBannerMessage] = useState('');
   const [infoNotice, setInfoNotice] = useState('');
 
-  const lastSavedSnapshotRef = useRef<string>(JSON.stringify(SAMPLE_SCORE));
+  const lastSavedSnapshotRef = useRef<string>('');
 
-  const audit = useMemo(() => auditScore(score), [score]);
+  const audit = useMemo(() => (score ? auditScore(score) : null), [score]);
   const allowedSwaras = useMemo(
-    () => parseAllowedSwaras(score.arohana, score.avarohana),
-    [score.arohana, score.avarohana],
+    () => (score ? parseAllowedSwaras(score.arohana, score.avarohana) : null),
+    [score],
   );
-  const patternArray = useMemo(() => getPatternArray(score), [score]);
+  const patternArray = useMemo(() => (score ? getPatternArray(score) : []), [score]);
 
   // Track dirty state relative to last saved/loaded snapshot
   useEffect(() => {
+    if (!score) return;
     const currentSnapshot = JSON.stringify(score);
     if (currentSnapshot !== lastSavedSnapshotRef.current) {
       setSaveStatus((prev) =>
@@ -232,6 +241,7 @@ export default function App() {
   );
 
   const handleSaveTrigger = useCallback(() => {
+    if (!score) return;
     if (!session || session.isDevDemo) {
       downloadText(slugifyFilename(score.title, 'json'), JSON.stringify(score, null, 1));
       return;
@@ -245,7 +255,7 @@ export default function App() {
 
   // Debounced auto-save when editing an open Drive project
   useEffect(() => {
-    if (!session || session.isDevDemo || !activeProject || saveStatus !== 'dirty') return;
+    if (!score || !session || session.isDevDemo || !activeProject || saveStatus !== 'dirty') return;
     const timer = window.setTimeout(() => {
       saveActiveProject(score, activeProject);
     }, 2200);
@@ -366,6 +376,9 @@ export default function App() {
       setProjects((prev) => prev.filter((p) => p.id !== project.id));
       if (activeProject?.id === project.id) {
         setActiveProject(null);
+        setLocalProjectName(null);
+        resetScore(null);
+        lastSavedSnapshotRef.current = '';
         setSaveStatus('local');
       }
     } catch (err) {
@@ -380,11 +393,14 @@ export default function App() {
     setProjects([]);
     setActiveProject(null);
     setLocalProjectName(null);
+    resetScore(null);
+    lastSavedSnapshotRef.current = '';
   }
 
   // Block editing helpers
   function updateBlock(bi: number, nextBlock: ScoreBlock) {
     setScore((prev) => {
+      if (!prev) return prev;
       const blocks = deepClone(prev.blocks);
       blocks[bi] = nextBlock;
       return { ...prev, blocks };
@@ -393,6 +409,7 @@ export default function App() {
 
   function duplicateBlock(bi: number) {
     setScore((prev) => {
+      if (!prev) return prev;
       const blocks = deepClone(prev.blocks);
       const copy = deepClone(blocks[bi]);
       delete copy.section;
@@ -404,6 +421,7 @@ export default function App() {
 
   function moveBlock(bi: number, delta: -1 | 1) {
     setScore((prev) => {
+      if (!prev) return prev;
       const target = bi + delta;
       if (target < 0 || target >= prev.blocks.length) return prev;
       const blocks = deepClone(prev.blocks);
@@ -415,6 +433,7 @@ export default function App() {
 
   function insertBlockBelow(bi: number) {
     setScore((prev) => {
+      if (!prev) return prev;
       const blocks = deepClone(prev.blocks);
       const pat = getPatternArray(prev);
       const fresh = scaffoldBlock(pat, { number: nextSangatiNumber(blocks, bi) });
@@ -424,14 +443,18 @@ export default function App() {
   }
 
   function removeBlock(bi: number) {
-    setScore((prev) => ({
-      ...prev,
-      blocks: prev.blocks.filter((_, i) => i !== bi),
-    }));
+    setScore((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        blocks: prev.blocks.filter((_, i) => i !== bi),
+      };
+    });
   }
 
   function addNewLine() {
     setScore((prev) => {
+      if (!prev) return prev;
       const blocks = deepClone(prev.blocks);
       const pat = getPatternArray(prev);
       blocks.push(scaffoldBlock(pat, { number: nextSangatiNumber(blocks) }));
@@ -440,25 +463,29 @@ export default function App() {
   }
 
   function addEduppuBridge() {
-    setScore((prev) => ({
-      ...prev,
-      blocks: [...deepClone(prev.blocks), scaffoldEduppuBridge()],
-    }));
+    setScore((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        blocks: [...deepClone(prev.blocks), scaffoldEduppuBridge()],
+      };
+    });
   }
 
   if (!session) {
     return <AuthGate onAuthenticated={setSession} theme={theme} onToggleTheme={toggleTheme} />;
   }
 
-  const exportJsonString = () => JSON.stringify(score, null, 1);
+  const exportJsonString = () => (score ? JSON.stringify(score, null, 1) : '');
   const currentProjectName = activeProject?.name || localProjectName;
 
   return (
     <div className="min-h-screen bg-[#FAF5EA] dark:bg-[#141311] text-[#2A2420] dark:text-[#EFEAE0] flex flex-col">
       <Toolbar
+        hasScore={Boolean(score)}
         projectName={currentProjectName}
-        title={score.title}
-        subtitle={[score.raga, score.tala].filter(Boolean).join(' · ')}
+        title={score?.title || ''}
+        subtitle={score ? [score.raga, score.tala].filter(Boolean).join(' · ') : ''}
         audit={audit}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
@@ -472,8 +499,9 @@ export default function App() {
         saveError={saveError}
         onSaveDrive={handleSaveTrigger}
         onReconnect={handleReconnectDrive}
-        onCopyJson={() => navigator.clipboard?.writeText(exportJsonString())}
+        onCopyJson={() => score && navigator.clipboard?.writeText(exportJsonString())}
         onDownloadJson={() =>
+          score &&
           downloadText(
             slugifyFilename(currentProjectName || score.title, 'json'),
             exportJsonString(),
@@ -481,6 +509,7 @@ export default function App() {
           )
         }
         onDownloadLatex={() =>
+          score &&
           downloadText(
             slugifyFilename(currentProjectName || score.title, 'tex'),
             renderScoreToLatex(score),
@@ -504,15 +533,6 @@ export default function App() {
             onSelectProject={handleSelectProject}
             onNewProject={() => setNewModalOpen(true)}
             onImportJson={() => setImportModalOpen(true)}
-            onLoadSample={() => {
-              const sample = deepClone(SAMPLE_SCORE);
-              lastSavedSnapshotRef.current = JSON.stringify(sample);
-              resetScore(sample);
-              setActiveProject(null);
-              setLocalProjectName(null);
-              setSaveStatus('local');
-              setViewMode('freetext');
-            }}
             onRefresh={() => refreshProjects(session)}
             onRenameProject={handleRenameProject}
             onDeleteProject={handleDeleteProject}
@@ -520,7 +540,7 @@ export default function App() {
         )}
 
         <main className="flex-1 min-w-0 flex flex-col">
-          {viewMode !== 'preview' && <DiacriticBar />}
+          {score && viewMode !== 'preview' && <DiacriticBar />}
 
           {infoNotice && (
             <div className="no-print mx-5 mt-4 px-3.5 py-2.5 rounded-lg bg-[#EDF5EE] dark:bg-[#1A3123] border border-[#C6DFCA] dark:border-[#2F5A3E] text-xs text-[#2B4E34] dark:text-[#7FD197] flex items-center justify-between gap-2">
@@ -548,7 +568,72 @@ export default function App() {
             </div>
           )}
 
-          {viewMode === 'preview' ? (
+          {!score ? (
+            <div className="flex-1 flex items-center justify-center p-6">
+              <div className="w-full max-w-lg bg-white dark:bg-[#1E1C19] border border-[#E4D9C2] dark:border-[#342F29] rounded-2xl shadow-xs p-8 flex flex-col items-center text-center gap-5">
+                <div className="w-12 h-12 rounded-full bg-[#1F4B4C]/10 dark:bg-[#58B4B6]/15 text-[#1F4B4C] dark:text-[#66C2C4] flex items-center justify-center">
+                  <Music2 size={24} />
+                </div>
+                <div>
+                  <h2 className="font-serif text-2xl font-semibold text-[#2A2420] dark:text-[#EFEAE0]">
+                    Welcome to Carnatic Notation Studio
+                  </h2>
+                  <p className="text-xs text-[#7A6A4E] dark:text-[#9E9281] mt-1.5 max-w-sm mx-auto">
+                    Start a new krithi notation from scratch, import a{' '}
+                    <code className="font-mono">score.json</code>, or open an existing project from
+                    your Google Drive.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-3 w-full">
+                  <button
+                    type="button"
+                    onClick={() => setNewModalOpen(true)}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#1F4B4C] dark:bg-[#276466] text-white text-sm font-medium hover:bg-[#173939] dark:hover:bg-[#31797B] cursor-pointer"
+                  >
+                    <FolderPlus size={16} /> New Project
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImportModalOpen(true)}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] text-sm font-medium hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
+                  >
+                    <Upload size={16} /> Import score.json
+                  </button>
+                </div>
+
+                {projects.length > 0 && (
+                  <div className="w-full pt-4 border-t border-[#F1E9D6] dark:border-[#2E2A24] text-left">
+                    <div className="text-[10px] uppercase tracking-wider font-semibold text-[#8A7A5C] dark:text-[#9E9281] mb-2">
+                      Recent Projects in {rootFolderName}
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      {projects.slice(0, 5).map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => handleSelectProject(p)}
+                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#FAF5EA] dark:bg-[#25221D] hover:bg-[#F1E9D6] dark:hover:bg-[#2E2A24] border border-transparent hover:border-[#D8CBAE] dark:hover:border-[#453E36] transition-colors cursor-pointer text-left"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Folder size={14} className="text-[#A9762F] dark:text-[#D9A24E] shrink-0" />
+                            <span className="font-serif text-sm font-semibold text-[#2A2420] dark:text-[#EFEAE0] truncate">
+                              {p.name}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-[#8A7A5C] dark:text-[#9E9281] truncate">
+                            {[p.appProperties?.raga, p.appProperties?.tala]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : viewMode === 'preview' ? (
             <FullScoreView
               score={score}
               onDownloadLatex={() =>
@@ -691,10 +776,12 @@ export default function App() {
 
       <SaveAsProjectModal
         open={saveAsModalOpen}
-        defaultName={score.title || ''}
+        defaultName={score?.title || ''}
         rootFolderName={rootFolderName}
         onClose={() => setSaveAsModalOpen(false)}
-        onConfirm={(projectName) => createAndActivateProject(projectName, score)}
+        onConfirm={(projectName) =>
+          score ? createAndActivateProject(projectName, score) : Promise.resolve()
+        }
       />
     </div>
   );

@@ -27,10 +27,11 @@ export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'local' | 'auth-expired'
 export type ViewMode = 'freetext' | 'cells' | 'preview';
 
 interface ToolbarProps {
+  hasScore: boolean;
   projectName?: string | null;
   title: string;
   subtitle: string;
-  audit: ScoreAuditSummary;
+  audit: ScoreAuditSummary | null;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
   sidebarOpen: boolean;
@@ -53,6 +54,7 @@ interface ToolbarProps {
 }
 
 export function Toolbar({
+  hasScore,
   projectName,
   title,
   subtitle,
@@ -101,115 +103,129 @@ export function Toolbar({
       </button>
 
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="font-serif text-base font-semibold leading-tight truncate text-[#2A2420] dark:text-[#EFEAE0]">
-            {projectName || title || 'Untitled score'}
-          </span>
-          {projectName ? (
-            <span className="hidden md:inline-block shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#F1E9D6] dark:bg-[#2C2822] text-[#5B5044] dark:text-[#C6BCAE]">
-              Project
-            </span>
-          ) : (
-            <span className="hidden md:inline-block shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#FEF7EC] dark:bg-[#342916] text-[#8A5A17] dark:text-[#F0BE66] border border-[#ECCD9B] dark:border-[#6B5125]">
-              Unsaved draft
-            </span>
-          )}
-        </div>
-        <div className="text-[11px] text-[#8A7A5C] dark:text-[#9E9281] truncate">
-          {subtitle || 'Set rāga & tāḷa'}
-        </div>
+        {hasScore ? (
+          <>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-serif text-base font-semibold leading-tight truncate text-[#2A2420] dark:text-[#EFEAE0]">
+                {projectName || title || 'Untitled score'}
+              </span>
+              {projectName ? (
+                <span className="hidden md:inline-block shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#F1E9D6] dark:bg-[#2C2822] text-[#5B5044] dark:text-[#C6BCAE]">
+                  Project
+                </span>
+              ) : (
+                <span className="hidden md:inline-block shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#FEF7EC] dark:bg-[#342916] text-[#8A5A17] dark:text-[#F0BE66] border border-[#ECCD9B] dark:border-[#6B5125]">
+                  Unsaved draft
+                </span>
+              )}
+            </div>
+            <div className="text-[11px] text-[#8A7A5C] dark:text-[#9E9281] truncate">
+              {subtitle || 'Set rāga & tāḷa'}
+            </div>
+          </>
+        ) : (
+          <div className="font-serif text-base font-semibold leading-tight truncate text-[#2A2420] dark:text-[#EFEAE0]">
+            Carnatic Notation Studio
+          </div>
+        )}
       </div>
 
       {/* Audit pills */}
-      <div className="hidden lg:flex items-center gap-2 text-[11px]">
-        {audit.checkedCells === 0 ? (
-          <span className="flex items-center gap-1 text-[#8A7A5C] dark:text-[#9E9281] bg-[#F1E9D6] dark:bg-[#2B2722] px-2 py-0.5 rounded-full">
-            <HelpCircle size={12} /> No tāla pattern
-          </span>
-        ) : audit.badCells === 0 ? (
-          <span className="flex items-center gap-1 text-[#3F6B4A] dark:text-[#7FD197] bg-[#EDF5EE] dark:bg-[#1A3123] px-2 py-0.5 rounded-full font-medium">
-            <CheckCircle2 size={12} /> {audit.checkedCells}/{audit.totalCells} balanced
-          </span>
-        ) : (
-          <span className="flex items-center gap-1 text-[#B23A3A] dark:text-[#F49B9B] bg-[#FDF2F2] dark:bg-[#3A1E1E] px-2 py-0.5 rounded-full font-medium">
-            <AlertTriangle size={12} /> {audit.badCells} cells off
-          </span>
-        )}
+      {hasScore && audit && (
+        <div className="hidden lg:flex items-center gap-2 text-[11px]">
+          {audit.checkedCells === 0 ? (
+            <span className="flex items-center gap-1 text-[#8A7A5C] dark:text-[#9E9281] bg-[#F1E9D6] dark:bg-[#2B2722] px-2 py-0.5 rounded-full">
+              <HelpCircle size={12} /> No tāla pattern
+            </span>
+          ) : audit.badCells === 0 ? (
+            <span className="flex items-center gap-1 text-[#3F6B4A] dark:text-[#7FD197] bg-[#EDF5EE] dark:bg-[#1A3123] px-2 py-0.5 rounded-full font-medium">
+              <CheckCircle2 size={12} /> {audit.checkedCells}/{audit.totalCells} balanced
+            </span>
+          ) : (
+            <span className="flex items-center gap-1 text-[#B23A3A] dark:text-[#F49B9B] bg-[#FDF2F2] dark:bg-[#3A1E1E] px-2 py-0.5 rounded-full font-medium">
+              <AlertTriangle size={12} /> {audit.badCells} cells off
+            </span>
+          )}
 
-        {audit.outOfRagaNotes > 0 && (
-          <span
-            className="flex items-center gap-1 text-[#8A5A17] dark:text-[#F0BE66] bg-[#FEF7EC] dark:bg-[#342916] border border-[#ECCD9B] dark:border-[#6B5125] px-2 py-0.5 rounded-full font-medium"
-            title="Swaras outside the score's ārōhaṇa/avarōhaṇa"
-          >
-            <AlertTriangle size={12} /> {audit.outOfRagaNotes} outside rāga
-          </span>
-        )}
-      </div>
+          {audit.outOfRagaNotes > 0 && (
+            <span
+              className="flex items-center gap-1 text-[#8A5A17] dark:text-[#F0BE66] bg-[#FEF7EC] dark:bg-[#342916] border border-[#ECCD9B] dark:border-[#6B5125] px-2 py-0.5 rounded-full font-medium"
+              title="Swaras outside the score's ārōhaṇa/avarōhaṇa"
+            >
+              <AlertTriangle size={12} /> {audit.outOfRagaNotes} outside rāga
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Free Text / Cell Grid / Score View switcher */}
-      <div className="flex items-center rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] p-0.5 text-xs">
-        <button
-          type="button"
-          onClick={() => onViewModeChange('freetext')}
-          title="Type swaras continuously and snap automatically to the tāla grid"
-          className={`flex items-center gap-1 px-2 py-1 rounded-xs cursor-pointer ${
-            viewMode === 'freetext'
-              ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
-              : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
-          }`}
-        >
-          <Type size={12} /> Free Text
-        </button>
-        <button
-          type="button"
-          onClick={() => onViewModeChange('cells')}
-          title="Inspect and edit individual note boxes and per-note syllables"
-          className={`flex items-center gap-1 px-2 py-1 rounded-xs cursor-pointer ${
-            viewMode === 'cells'
-              ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
-              : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
-          }`}
-        >
-          <LayoutGrid size={12} /> Cell Grid
-        </button>
-        <button
-          type="button"
-          onClick={() => onViewModeChange('preview')}
-          title="Publication-style printable score preview"
-          className={`flex items-center gap-1 px-2 py-1 rounded-xs cursor-pointer ${
-            viewMode === 'preview'
-              ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
-              : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
-          }`}
-        >
-          <Eye size={12} /> Score View
-        </button>
-      </div>
+      {hasScore && (
+        <div className="flex items-center rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] p-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => onViewModeChange('freetext')}
+            title="Type swaras continuously and snap automatically to the tāla grid"
+            className={`flex items-center gap-1 px-2 py-1 rounded-xs cursor-pointer ${
+              viewMode === 'freetext'
+                ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
+                : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
+            }`}
+          >
+            <Type size={12} /> Free Text
+          </button>
+          <button
+            type="button"
+            onClick={() => onViewModeChange('cells')}
+            title="Inspect and edit individual note boxes and per-note syllables"
+            className={`flex items-center gap-1 px-2 py-1 rounded-xs cursor-pointer ${
+              viewMode === 'cells'
+                ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
+                : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
+            }`}
+          >
+            <LayoutGrid size={12} /> Cell Grid
+          </button>
+          <button
+            type="button"
+            onClick={() => onViewModeChange('preview')}
+            title="Publication-style printable score preview"
+            className={`flex items-center gap-1 px-2 py-1 rounded-xs cursor-pointer ${
+              viewMode === 'preview'
+                ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
+                : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
+            }`}
+          >
+            <Eye size={12} /> Score View
+          </button>
+        </div>
+      )}
 
       {/* Undo / Redo */}
-      <div className="flex items-center gap-0.5">
-        <button
-          type="button"
-          disabled={!canUndo}
-          onClick={onUndo}
-          title="Undo (Ctrl+Z)"
-          className="p-1.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] disabled:opacity-35 cursor-pointer"
-        >
-          <Undo2 size={14} />
-        </button>
-        <button
-          type="button"
-          disabled={!canRedo}
-          onClick={onRedo}
-          title="Redo (Ctrl+Y)"
-          className="p-1.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] disabled:opacity-35 cursor-pointer"
-        >
-          <Redo2 size={14} />
-        </button>
-      </div>
+      {hasScore && (
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            disabled={!canUndo}
+            onClick={onUndo}
+            title="Undo (Ctrl+Z)"
+            className="p-1.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] disabled:opacity-35 cursor-pointer"
+          >
+            <Undo2 size={14} />
+          </button>
+          <button
+            type="button"
+            disabled={!canRedo}
+            onClick={onRedo}
+            title="Redo (Ctrl+Y)"
+            className="p-1.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] disabled:opacity-35 cursor-pointer"
+          >
+            <Redo2 size={14} />
+          </button>
+        </div>
+      )}
 
       {/* Drive save status & Save button */}
-      {!session.isDevDemo && (
+      {hasScore && !session.isDevDemo && (
         <div className="flex items-center gap-1.5">
           {saveStatus === 'auth-expired' ? (
             <button
@@ -254,32 +270,34 @@ export function Toolbar({
       )}
 
       {/* Exports */}
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          onClick={handleCopy}
-          title="Copy score.json to clipboard"
-          className="hidden sm:flex items-center gap-1 px-2 py-1.5 text-xs rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
-        >
-          <ClipboardCopy size={13} /> {copied ? 'Copied' : 'Copy'}
-        </button>
-        <button
-          type="button"
-          onClick={onDownloadJson}
-          title="Download score.json"
-          className="flex items-center gap-1 px-2 py-1.5 text-xs rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
-        >
-          <Download size={13} /> .json
-        </button>
-        <button
-          type="button"
-          onClick={onDownloadLatex}
-          title="Download publication-ready LaTeX (.tex)"
-          className="flex items-center gap-1 px-2 py-1.5 text-xs rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
-        >
-          <FileCode2 size={13} /> .tex
-        </button>
-      </div>
+      {hasScore && (
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={handleCopy}
+            title="Copy score.json to clipboard"
+            className="hidden sm:flex items-center gap-1 px-2 py-1.5 text-xs rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
+          >
+            <ClipboardCopy size={13} /> {copied ? 'Copied' : 'Copy'}
+          </button>
+          <button
+            type="button"
+            onClick={onDownloadJson}
+            title="Download score.json"
+            className="flex items-center gap-1 px-2 py-1.5 text-xs rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
+          >
+            <Download size={13} /> .json
+          </button>
+          <button
+            type="button"
+            onClick={onDownloadLatex}
+            title="Download publication-ready LaTeX (.tex)"
+            className="flex items-center gap-1 px-2 py-1.5 text-xs rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
+          >
+            <FileCode2 size={13} /> .tex
+          </button>
+        </div>
+      )}
 
       {/* Theme toggle + User account & sign out */}
       <div className="flex items-center gap-1.5 pl-2 border-l border-[#E4D9C2] dark:border-[#342F29]">

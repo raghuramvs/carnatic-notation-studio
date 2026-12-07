@@ -11,7 +11,6 @@ import {
   Check,
   X,
   HardDrive,
-  Sparkles,
 } from 'lucide-react';
 import type { DriveProject } from '../services/googleDrive';
 
@@ -24,7 +23,6 @@ interface LibrarySidebarProps {
   onSelectProject: (project: DriveProject) => void;
   onNewProject: () => void;
   onImportJson: () => void;
-  onLoadSample: () => void;
   onRefresh: () => void;
   onRenameProject: (project: DriveProject, newName: string) => Promise<void>;
   onDeleteProject: (project: DriveProject) => Promise<void>;
@@ -52,7 +50,6 @@ export function LibrarySidebar({
   onSelectProject,
   onNewProject,
   onImportJson,
-  onLoadSample,
   onRefresh,
   onRenameProject,
   onDeleteProject,
@@ -256,16 +253,6 @@ export function LibrarySidebar({
             );
           })
         )}
-      </div>
-
-      <div className="p-2.5 border-t border-[#E4D9C2] dark:border-[#342F29] flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onLoadSample}
-          className="text-[11px] text-[#7A6A4E] dark:text-[#A39684] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] flex items-center gap-1 cursor-pointer"
-        >
-          <Sparkles size={12} /> Load sample (Sadāśiva ninnē)
-        </button>
       </div>
     </aside>
   );
