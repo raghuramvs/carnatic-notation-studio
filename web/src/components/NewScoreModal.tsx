@@ -123,7 +123,7 @@ export function NewScoreModal({
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="w-full max-w-lg bg-white dark:bg-[#1E1C19] border border-[#E4D9C2] dark:border-[#342F29] rounded-xl shadow-lg overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#FBF7EC] dark:bg-[#191714] border-b border-[#E4D9C2] dark:border-[#342F29]">
-          <div className="flex items-center gap-2 font-serif text-lg font-semibold text-[#1F4B4C] dark:text-[#66C2C4]">
+          <div className="flex items-center gap-2 font-sans text-lg font-semibold text-[#1F4B4C] dark:text-[#66C2C4]">
             <FolderPlus size={18} /> New Project
           </div>
           <button
@@ -146,7 +146,7 @@ export function NewScoreModal({
               placeholder="e.g. Vātāpi Gaṇapatim Bhajē"
               required
               autoFocus
-              className="px-3 py-2 text-sm font-serif bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#D8CBAE] dark:border-[#453E36] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
+              className="px-3 py-2 text-sm font-sans bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#D8CBAE] dark:border-[#453E36] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
             />
             {!isDevDemo && (
               <span className="text-[10px] text-[#8A7A5C] dark:text-[#9E9281] font-mono truncate">
@@ -164,7 +164,7 @@ export function NewScoreModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={projectName.trim() || 'Same as project name'}
-                className="px-3 py-1.5 text-sm font-serif bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#E4D9C2] dark:border-[#36312A] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
+                className="px-3 py-1.5 text-sm font-sans bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#E4D9C2] dark:border-[#36312A] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
               />
             </label>
 
@@ -176,7 +176,7 @@ export function NewScoreModal({
                 value={composer}
                 onChange={(e) => setComposer(e.target.value)}
                 placeholder="e.g. Tyāgarāja, Muttusvāmi Dīkṣitar"
-                className="px-3 py-1.5 text-sm font-serif bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#E4D9C2] dark:border-[#36312A] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
+                className="px-3 py-1.5 text-sm font-sans bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#E4D9C2] dark:border-[#36312A] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
               />
             </label>
           </div>
@@ -221,7 +221,7 @@ export function NewScoreModal({
               <input
                 value={raga}
                 onChange={(e) => setRaga(e.target.value)}
-                className="px-2.5 py-1.5 text-sm font-serif bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#E4D9C2] dark:border-[#36312A] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
+                className="px-2.5 py-1.5 text-sm font-sans bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#E4D9C2] dark:border-[#36312A] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -229,7 +229,7 @@ export function NewScoreModal({
               <input
                 value={tala}
                 onChange={(e) => setTala(e.target.value)}
-                className="px-2.5 py-1.5 text-sm font-serif bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#E4D9C2] dark:border-[#36312A] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
+                className="px-2.5 py-1.5 text-sm font-sans bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#E4D9C2] dark:border-[#36312A] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
               />
             </label>
           </div>

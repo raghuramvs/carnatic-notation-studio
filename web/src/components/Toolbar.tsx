@@ -106,7 +106,7 @@ export function Toolbar({
         {hasScore ? (
           <>
             <div className="flex items-center gap-2 min-w-0">
-              <span className="font-serif text-base font-semibold leading-tight truncate text-[#2A2420] dark:text-[#EFEAE0]">
+              <span className="font-sans text-base font-semibold leading-tight truncate text-[#2A2420] dark:text-[#EFEAE0]">
                 {projectName || title || 'Untitled score'}
               </span>
               {projectName ? (
@@ -124,7 +124,7 @@ export function Toolbar({
             </div>
           </>
         ) : (
-          <div className="font-serif text-base font-semibold leading-tight truncate text-[#2A2420] dark:text-[#EFEAE0]">
+          <div className="font-sans text-base font-semibold leading-tight truncate text-[#2A2420] dark:text-[#EFEAE0]">
             Carnatic Notation Studio
           </div>
         )}

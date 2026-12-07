@@ -217,7 +217,7 @@ export function LibrarySidebar({
                         <Folder size={15} className="text-[#A9762F] dark:text-[#D9A24E] shrink-0 mt-0.5" />
                       )}
                       <div className="min-w-0 flex-1">
-                        <div className="font-serif text-sm font-semibold text-[#2A2420] dark:text-[#EFEAE0] truncate">
+                        <div className="font-sans text-sm font-semibold text-[#2A2420] dark:text-[#EFEAE0] truncate">
                           {project.name}
                         </div>
                         {subtitle && (

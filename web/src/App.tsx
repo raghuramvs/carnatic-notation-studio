@@ -592,7 +592,7 @@ export default function App() {
                   <Music2 size={24} />
                 </div>
                 <div>
-                  <h2 className="font-serif text-2xl font-semibold text-[#2A2420] dark:text-[#EFEAE0]">
+                  <h2 className="font-sans text-2xl font-semibold text-[#2A2420] dark:text-[#EFEAE0]">
                     Welcome to Carnatic Notation Studio
                   </h2>
                   <p className="text-xs text-[#7A6A4E] dark:text-[#9E9281] mt-1.5 max-w-sm mx-auto">
@@ -634,7 +634,7 @@ export default function App() {
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <Folder size={14} className="text-[#A9762F] dark:text-[#D9A24E] shrink-0" />
-                            <span className="font-serif text-sm font-semibold text-[#2A2420] dark:text-[#EFEAE0] truncate">
+                            <span className="font-sans text-sm font-semibold text-[#2A2420] dark:text-[#EFEAE0] truncate">
                               {p.name}
                             </span>
                           </div>

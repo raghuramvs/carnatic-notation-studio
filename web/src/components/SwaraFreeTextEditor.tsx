@@ -921,7 +921,7 @@ export function SwaraFreeTextEditor({
 
           return (
             <div key={rowIdx} className="flex flex-wrap items-start gap-y-2">
-              <span className="text-[#8A7A5C] dark:text-[#9E9281] mr-1.5 font-serif text-lg leading-7 select-none">
+              <span className="text-[#8A7A5C] dark:text-[#9E9281] mr-1.5 font-sans text-lg leading-7 select-none">
                 {openIsDouble ? '‖' : '|'}
               </span>
 
@@ -944,7 +944,7 @@ export function SwaraFreeTextEditor({
                   <React.Fragment key={ci}>
                     {localIdx > 0 && (
                       <span
-                        className={`font-serif text-lg leading-7 select-none ${
+                        className={`font-sans text-lg leading-7 select-none ${
                           isCycleBar ? 'mx-2 font-semibold' : 'mx-1.5'
                         } ${
                           isBad
@@ -1002,7 +1002,7 @@ export function SwaraFreeTextEditor({
 
               {!(isLastRow && isBridge) && (
                 <span
-                  className={`ml-1.5 font-serif text-lg leading-7 select-none ${
+                  className={`ml-1.5 font-sans text-lg leading-7 select-none ${
                     isLastRow && snap.overflow.length > 0
                       ? 'text-[#C96B6B] dark:text-[#E57E7E]'
                       : 'text-[#8A7A5C] dark:text-[#9E9281]'

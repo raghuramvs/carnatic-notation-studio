@@ -108,7 +108,7 @@ export function TypesetRow({
 
         return (
           <div key={rowIdx} className="flex flex-wrap items-start gap-y-2">
-            <span className="text-[#8A7A5C] dark:text-[#9E9281] mr-1.5 font-serif text-base leading-[26px] select-none">
+            <span className="text-[#8A7A5C] dark:text-[#9E9281] mr-1.5 font-sans text-base leading-[26px] select-none">
               {openIsDouble ? '‖' : '|'}
             </span>
 
@@ -121,7 +121,7 @@ export function TypesetRow({
                 <React.Fragment key={globalIdx}>
                   {localIdx > 0 && (
                     <span
-                      className={`font-serif text-base leading-[26px] select-none ${
+                      className={`font-sans text-base leading-[26px] select-none ${
                         isCycleBar
                           ? 'mx-2 font-semibold text-[#5B5044] dark:text-[#C6BCAE]'
                           : 'mx-1.5 text-[#8A7A5C] dark:text-[#9E9281]'
@@ -195,13 +195,13 @@ export function TypesetRow({
             })}
 
             {!(isLast && closeBar === false) && (
-              <span className="text-[#8A7A5C] dark:text-[#9E9281] ml-1.5 font-serif text-base leading-[26px] select-none">
+              <span className="text-[#8A7A5C] dark:text-[#9E9281] ml-1.5 font-sans text-base leading-[26px] select-none">
                 {endIsDouble ? '‖' : '|'}
               </span>
             )}
 
             {isLast && trailingNote && (
-              <span className="ml-3 self-end pb-[2px] italic font-serif text-xs text-[#5B5044] dark:text-[#C6BCAE]">
+              <span className="ml-3 self-end pb-[2px] italic font-sans text-xs text-[#5B5044] dark:text-[#C6BCAE]">
                 ({trailingNote})
               </span>
             )}

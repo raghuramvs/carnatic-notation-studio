@@ -129,7 +129,7 @@ export function BlockCard({
           onChange={(e) => updateField('number', e.target.value || null)}
           placeholder="#"
           title="Sangati number (leave blank for unnumbered)"
-          className="w-9 text-center font-serif font-semibold text-sm text-[#A9762F] dark:text-[#D9A24E] bg-transparent border-b border-transparent focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none"
+          className="w-9 text-center font-sans font-semibold text-sm text-[#A9762F] dark:text-[#D9A24E] bg-transparent border-b border-transparent focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none"
         />
 
         <input
@@ -143,7 +143,7 @@ export function BlockCard({
           value={block.label || ''}
           onChange={(e) => updateField('label', e.target.value || undefined)}
           placeholder="line label (optional)"
-          className="flex-1 min-w-[120px] text-xs italic font-serif text-[#5B5044] dark:text-[#C6BCAE] bg-transparent border-b border-transparent focus:border-[#5B5044] dark:focus:border-[#9E9281] outline-none placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
+          className="flex-1 min-w-[120px] text-xs italic font-sans text-[#5B5044] dark:text-[#C6BCAE] bg-transparent border-b border-transparent focus:border-[#5B5044] dark:focus:border-[#9E9281] outline-none placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
         />
 
         {onCopySection && (
@@ -282,7 +282,7 @@ export function BlockCard({
             value={block.trailing_note || ''}
             onChange={(e) => updateField('trailing_note', e.target.value || undefined)}
             placeholder='trailing note on sahitya row, e.g. "return to Pallavi" (optional)'
-            className="text-xs italic font-serif text-[#5B5044] dark:text-[#C6BCAE] bg-transparent border-b border-[#E4D9C2] dark:border-[#342F29] focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none px-1 py-0.5 placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
+            className="text-xs italic font-sans text-[#5B5044] dark:text-[#C6BCAE] bg-transparent border-b border-[#E4D9C2] dark:border-[#342F29] focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none px-1 py-0.5 placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
           />
         </div>
       )}

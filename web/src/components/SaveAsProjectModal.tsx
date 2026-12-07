@@ -52,7 +52,7 @@ export function SaveAsProjectModal({
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white dark:bg-[#1E1C19] border border-[#E4D9C2] dark:border-[#342F29] rounded-xl shadow-lg overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#FBF7EC] dark:bg-[#191714] border-b border-[#E4D9C2] dark:border-[#342F29]">
-          <div className="flex items-center gap-2 font-serif text-lg font-semibold text-[#1F4B4C] dark:text-[#66C2C4]">
+          <div className="flex items-center gap-2 font-sans text-lg font-semibold text-[#1F4B4C] dark:text-[#66C2C4]">
             <FolderPlus size={18} /> Save as New Project
           </div>
           <button
@@ -75,7 +75,7 @@ export function SaveAsProjectModal({
               placeholder="e.g. Sadāśiva Ninnē"
               required
               autoFocus
-              className="px-3 py-2 text-sm font-serif bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#D8CBAE] dark:border-[#453E36] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
+              className="px-3 py-2 text-sm font-sans bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#D8CBAE] dark:border-[#453E36] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
             />
             <span className="text-[10px] text-[#8A7A5C] dark:text-[#9E9281] font-mono truncate">
               Drive path: {rootFolderName}/{projectName.trim() || '<Project Name>'}/score.json

@@ -172,7 +172,7 @@ export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: Metada
                   value={(score[field] as string) || ''}
                   onChange={(e) => updateField(field, e.target.value)}
                   placeholder={placeholder || undefined}
-                  className="font-serif text-sm text-[#2A2420] dark:text-[#EFEAE0] bg-transparent border-b border-[#E4D9C2] dark:border-[#342F29] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none py-0.5 placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
+                  className="font-sans text-sm text-[#2A2420] dark:text-[#EFEAE0] bg-transparent border-b border-[#E4D9C2] dark:border-[#342F29] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none py-0.5 placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
                 />
               </label>
             ))}

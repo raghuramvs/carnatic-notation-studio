@@ -2,8 +2,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-serif: "Crimson Pro", "Noto Serif Kannada", "Noto Serif Devanagari", Georgia, Cambria, "Times New Roman", serif;
-  --font-sans: "Noto Sans", "Inter", "Noto Serif Kannada", "Noto Serif Devanagari", system-ui, -apple-system, sans-serif;
+  --font-sans: "Noto Sans", "Noto Sans Kannada", "Noto Sans Devanagari", "Inter", system-ui, -apple-system, sans-serif;
+  --font-serif: "Noto Sans", "Noto Sans Kannada", "Noto Sans Devanagari", "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 

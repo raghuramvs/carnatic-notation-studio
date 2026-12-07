@@ -21,11 +21,11 @@ export type SahityaScript = 'iso' | 'hk' | 'kn' | 'deva';
 
 /**
  * Consistent font utility classes for sāhitya rendering across editors and Score/PDF view.
- * All Latin-script modes (ISO 15919 & Harvard-Kyoto) use upright Noto Sans (`font-sans`)
- * for crisp, uniform diacritic rendering without glyph fallback mismatches.
+ * All scripts (ISO 15919, Harvard-Kyoto, Kannada, Devanagari) use upright Noto Sans
+ * (`font-sans not-italic`) for crisp, uniform diacritic and Indic glyph rendering.
  */
-export function getSahityaFontClass(script: SahityaScript): string {
-  return script === 'iso' || script === 'hk' ? 'font-sans not-italic' : 'font-serif not-italic';
+export function getSahityaFontClass(_script: SahityaScript): string {
+  return 'font-sans not-italic';
 }
 
 export const SAHITYA_SCRIPT_OPTIONS: ReadonlyArray<{

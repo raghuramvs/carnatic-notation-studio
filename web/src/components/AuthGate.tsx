@@ -67,7 +67,7 @@ export function AuthGate({ onAuthenticated, theme, onToggleTheme }: AuthGateProp
           <div className="w-11 h-11 rounded-full bg-[#FAF5EA]/15 flex items-center justify-center">
             <Music2 size={22} />
           </div>
-          <h1 className="font-serif text-2xl font-semibold tracking-tight">
+          <h1 className="font-sans text-2xl font-semibold tracking-tight">
             Carnatic Notation Studio
           </h1>
           <p className="text-xs text-[#E4D9C2] max-w-xs">

@@ -84,7 +84,7 @@ export function FullScoreView({
         </div>
       </div>
 
-      <article className="print-sheet bg-white dark:bg-[#1E1C19] border border-[#E4D9C2] dark:border-[#342F29] rounded-xl shadow-xs px-10 py-10 font-serif text-[#1E1A16] dark:text-[#EFEAE0]">
+      <article className="print-sheet bg-white dark:bg-[#1E1C19] border border-[#E4D9C2] dark:border-[#342F29] rounded-xl shadow-xs px-10 py-10 font-sans text-[#1E1A16] dark:text-[#EFEAE0]">
         {/* Header block matching notation-template.tex */}
         <header className="text-center pb-4 border-b border-[#D8CBAE] dark:border-[#342F29]">
           <h1 className="text-2xl font-bold tracking-tight mb-1.5">
