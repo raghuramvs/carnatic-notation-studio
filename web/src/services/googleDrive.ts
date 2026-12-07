@@ -41,6 +41,17 @@ export interface SaveProjectResult {
   rootFolderId?: string;
 }
 
+export interface SavedDrivePdfResult {
+  id: string;
+  name: string;
+  webViewLink?: string;
+  modifiedTime?: string;
+  /** True if an existing PDF with the same name in that folder was overwritten cleanly */
+  updated: boolean;
+  /** Display folder label where the PDF was saved */
+  folderPath: string;
+}
+
 export interface DriveProject {
   /** Project folder ID inside the top-level app folder */
   id: string;
@@ -123,6 +134,25 @@ function buildMultipartBody(
     `--${boundary}--`;
   return {
     body,
+    contentType: `multipart/related; boundary=${boundary}`,
+  };
+}
+
+function buildBinaryMultipartBody(
+  metadata: Record<string, unknown>,
+  blob: Blob,
+  mimeType = 'application/pdf',
+): { body: Blob; contentType: string } {
+  const boundary = `carnatic_pdf_${Math.random().toString(36).slice(2)}`;
+  const preamble =
+    `--${boundary}\r\n` +
+    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+    `${JSON.stringify(metadata)}\r\n` +
+    `--${boundary}\r\n` +
+    `Content-Type: ${mimeType}\r\n\r\n`;
+  const epilogue = `\r\n--${boundary}--`;
+  return {
+    body: new Blob([preamble, blob, epilogue]),
     contentType: `multipart/related; boundary=${boundary}`,
   };
 }
@@ -451,4 +481,82 @@ export async function trashProject(accessToken: string, projectFolderId: string)
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ trashed: true }),
   });
+}
+
+/**
+ * Saves a rendered PDF Blob directly into the active Project folder in Google Drive
+ * (or into the top-level `Carnatic Notation Studio` folder if working on an unsaved draft).
+ *
+ * If a non-trashed PDF with the same filename already exists in that folder, updates it
+ * in place via PATCH instead of creating duplicates.
+ */
+export async function savePdfToDrive(
+  accessToken: string,
+  pdfBlob: Blob,
+  filename: string,
+  options: {
+    project?: DriveProject | null;
+    rootFolderName?: string;
+  } = {},
+): Promise<SavedDrivePdfResult> {
+  const cleanName = filename.trim().endsWith('.pdf') ? filename.trim() : `${filename.trim()}.pdf`;
+  const rootName = options.rootFolderName || getDefaultDriveFolderName();
+
+  let targetParentId: string;
+  let folderPath: string;
+
+  if (options.project && (await isDriveItemActive(accessToken, options.project.id))) {
+    targetParentId = options.project.id;
+    folderPath = `${rootName}/${options.project.name}`;
+  } else {
+    targetParentId = await ensureRootFolder(accessToken, rootName);
+    folderPath = rootName;
+  }
+
+  // Check if a PDF with the exact same name already exists in the target folder
+  const q = `'${escapeDriveQuery(targetParentId)}' in parents and name='${escapeDriveQuery(cleanName)}' and trashed=false`;
+  const listUrl = `${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=5`;
+  const listRes = await driveFetch(listUrl, accessToken);
+  const listData = (await listRes.json()) as { files?: Array<{ id: string; name: string }> };
+  const existing = listData.files?.[0];
+
+  const fields = 'id,name,webViewLink,modifiedTime';
+  if (existing) {
+    const { body, contentType } = buildBinaryMultipartBody({ name: cleanName }, pdfBlob);
+    const patchUrl = `${DRIVE_UPLOAD_API}/files/${encodeURIComponent(existing.id)}?uploadType=multipart&fields=${encodeURIComponent(fields)}`;
+    const res = await driveFetch(patchUrl, accessToken, {
+      method: 'PATCH',
+      headers: { 'Content-Type': contentType },
+      body,
+    });
+    const saved = (await res.json()) as {
+      id: string;
+      name: string;
+      webViewLink?: string;
+      modifiedTime?: string;
+    };
+    return { ...saved, updated: true, folderPath };
+  }
+
+  const { body, contentType } = buildBinaryMultipartBody(
+    {
+      name: cleanName,
+      mimeType: 'application/pdf',
+      parents: [targetParentId],
+    },
+    pdfBlob,
+  );
+  const createUrl = `${DRIVE_UPLOAD_API}/files?uploadType=multipart&fields=${encodeURIComponent(fields)}`;
+  const res = await driveFetch(createUrl, accessToken, {
+    method: 'POST',
+    headers: { 'Content-Type': contentType },
+    body,
+  });
+  const saved = (await res.json()) as {
+    id: string;
+    name: string;
+    webViewLink?: string;
+    modifiedTime?: string;
+  };
+  return { ...saved, updated: false, folderPath };
 }

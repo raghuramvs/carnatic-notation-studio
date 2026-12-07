@@ -1,8 +1,20 @@
-import { useState } from 'react';
-import { Printer, FileCode2, ClipboardCopy, Check } from 'lucide-react';
+import { useRef, useState } from 'react';
+import {
+  Printer,
+  FileCode2,
+  ClipboardCopy,
+  Check,
+  UploadCloud,
+  Loader2,
+  ExternalLink,
+  AlertCircle,
+  CheckCircle2,
+} from 'lucide-react';
 import type { CarnaticScore } from '../types/score';
+import type { SavedDrivePdfResult } from '../services/googleDrive';
 import { getExpectedPattern, getPatternArray } from '../utils/scoreMath';
 import { computeTalaLayout } from '../utils/talaLayout';
+import { buildPdfFilename, renderSheetElementToPdfBlob } from '../utils/pdfExport';
 import {
   formatAllSahityaAsText,
   formatNotationSectionAsText,
@@ -19,18 +31,28 @@ import { TypesetRow } from './TypesetRow';
 
 interface FullScoreViewProps {
   score: CarnaticScore;
+  projectName?: string | null;
   sahityaScript: SahityaScript;
+  canSaveToDrive?: boolean;
   onChangeSahityaScript: (script: SahityaScript) => void;
   onDownloadLatex: () => void;
+  onSavePdfToDrive?: (pdfBlob: Blob, filename: string) => Promise<SavedDrivePdfResult>;
 }
 
 export function FullScoreView({
   score,
+  projectName,
   sahityaScript,
+  canSaveToDrive = false,
   onChangeSahityaScript,
   onDownloadLatex,
+  onSavePdfToDrive,
 }: FullScoreViewProps) {
+  const sheetRef = useRef<HTMLElement | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [savingPdf, setSavingPdf] = useState(false);
+  const [savedPdf, setSavedPdf] = useState<SavedDrivePdfResult | null>(null);
+  const [pdfError, setPdfError] = useState('');
   const activeLayout = computeTalaLayout(getPatternArray(score), score.cycles_per_line);
 
   function copyWithFeedback(key: string, text: string) {
@@ -40,6 +62,23 @@ export function FullScoreView({
     window.setTimeout(() => {
       setCopiedKey((prev) => (prev === key ? null : prev));
     }, 1500);
+  }
+
+  async function handleSavePdfToDrive() {
+    if (!sheetRef.current || !onSavePdfToDrive || savingPdf) return;
+    setSavingPdf(true);
+    setPdfError('');
+    setSavedPdf(null);
+    try {
+      const pdfBlob = await renderSheetElementToPdfBlob(sheetRef.current);
+      const filename = buildPdfFilename(projectName || score.title || 'carnatic-score', sahityaScript);
+      const result = await onSavePdfToDrive(pdfBlob, filename);
+      setSavedPdf(result);
+    } catch (err) {
+      setPdfError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingPdf(false);
+    }
   }
 
   return (
@@ -66,7 +105,7 @@ export function FullScoreView({
             ))}
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onDownloadLatex}
@@ -74,6 +113,25 @@ export function FullScoreView({
           >
             <FileCode2 size={14} /> Download .tex
           </button>
+          {canSaveToDrive && onSavePdfToDrive && (
+            <button
+              type="button"
+              onClick={handleSavePdfToDrive}
+              disabled={savingPdf}
+              title={`Save ${buildPdfFilename(projectName || score.title || 'carnatic-score', sahityaScript)} directly to Google Drive`}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#A9762F] text-white text-xs font-medium hover:bg-[#8E6224] disabled:opacity-60 cursor-pointer"
+            >
+              {savingPdf ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" /> Saving PDF…
+                </>
+              ) : (
+                <>
+                  <UploadCloud size={14} /> Save PDF to Drive
+                </>
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => window.print()}
@@ -84,7 +142,58 @@ export function FullScoreView({
         </div>
       </div>
 
-      <article className="print-sheet bg-white dark:bg-[#1E1C19] border border-[#E4D9C2] dark:border-[#342F29] rounded-xl shadow-xs px-10 py-10 font-sans text-[#1E1A16] dark:text-[#EFEAE0]">
+      {savedPdf && (
+        <div className="no-print px-3.5 py-2.5 rounded-lg bg-[#EDF5EE] dark:bg-[#1A3123] border border-[#C6DFCA] dark:border-[#2F5A3E] text-xs text-[#2B4E34] dark:text-[#7FD197] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2 size={15} className="shrink-0" />
+            <span>
+              {savedPdf.updated ? 'Updated' : 'Saved'}{' '}
+              <code className="font-mono font-semibold">{savedPdf.name}</code> in Google Drive (
+              <code className="font-mono">{savedPdf.folderPath}</code>).
+            </span>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            {savedPdf.webViewLink && (
+              <a
+                href={savedPdf.webViewLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold underline hover:opacity-80"
+              >
+                Open in Drive <ExternalLink size={12} />
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => setSavedPdf(null)}
+              className="underline text-[11px] opacity-80 hover:opacity-100 cursor-pointer"
+            >
+              dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {pdfError && (
+        <div className="no-print px-3.5 py-2.5 rounded-lg bg-[#FDF2F2] dark:bg-[#3A1E1E] border border-[#F2C6C6] dark:border-[#7C3A3A] text-xs text-[#8E2A2A] dark:text-[#F49B9B] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle size={15} className="shrink-0" />
+            <span>{pdfError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPdfError('')}
+            className="underline text-[11px] shrink-0 cursor-pointer"
+          >
+            dismiss
+          </button>
+        </div>
+      )}
+
+      <article
+        ref={sheetRef}
+        className="print-sheet bg-white dark:bg-[#1E1C19] border border-[#E4D9C2] dark:border-[#342F29] rounded-xl shadow-xs px-10 py-10 font-sans text-[#1E1A16] dark:text-[#EFEAE0]"
+      >
         {/* Header block matching notation-template.tex */}
         <header className="text-center pb-4 border-b border-[#D8CBAE] dark:border-[#342F29]">
           <h1 className="text-2xl font-bold tracking-tight mb-1.5">

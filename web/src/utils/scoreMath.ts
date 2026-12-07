@@ -287,7 +287,7 @@ export function parseScoreJson(rawText: string): CarnaticScore {
   return score;
 }
 
-export function slugifyFilename(title: string, ext: 'json' | 'tex'): string {
+export function slugifyFilename(title: string, ext: 'json' | 'tex' | 'pdf'): string {
   const base = title
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')

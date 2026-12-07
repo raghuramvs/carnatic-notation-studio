@@ -90,3 +90,38 @@ html.dark {
     page-break-inside: avoid;
   }
 }
+
+/* Crisp light-paper override applied transiently while rasterizing a PDF for Drive upload */
+.pdf-capture {
+  --swara-rule: #000000 !important;
+  background: #ffffff !important;
+  color: #000000 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 20px 24px !important;
+  width: 760px !important;
+  max-width: 760px !important;
+}
+
+.pdf-capture * {
+  color: #000000 !important;
+}
+
+.pdf-capture header,
+.pdf-capture section,
+.pdf-capture footer {
+  border-color: #c8c0b0 !important;
+}
+
+.pdf-capture .swara-underline {
+  border-bottom-color: #000000 !important;
+}
+
+.pdf-capture .typeset-row {
+  overflow: visible !important;
+}
+
+.pdf-capture .no-print {
+  display: none !important;
+}

@@ -40,6 +40,7 @@ import {
   listProjects,
   openProject,
   renameProject,
+  savePdfToDrive,
   saveProjectScore,
   trashProject,
   type DriveProject,
@@ -657,7 +658,9 @@ export default function App() {
           ) : viewMode === 'preview' ? (
             <FullScoreView
               score={score}
+              projectName={currentProjectName}
               sahityaScript={sahityaScript}
+              canSaveToDrive={!session.isDevDemo}
               onChangeSahityaScript={setSahityaScript}
               onDownloadLatex={() =>
                 downloadText(
@@ -666,6 +669,20 @@ export default function App() {
                   'application/x-tex',
                 )
               }
+              onSavePdfToDrive={async (pdfBlob, filename) => {
+                try {
+                  return await savePdfToDrive(session.accessToken, pdfBlob, filename, {
+                    project: activeProject,
+                    rootFolderName,
+                  });
+                } catch (err) {
+                  if (err instanceof DriveAuthError) {
+                    setSaveStatus('auth-expired');
+                    setSaveError(err.message);
+                  }
+                  throw err;
+                }
+              }}
             />
           ) : (
             <div className="max-w-5xl w-full mx-auto px-5 py-6 flex flex-col gap-5">

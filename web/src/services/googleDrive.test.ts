@@ -3,6 +3,7 @@ import { SAMPLE_SCORE } from '../data/sampleScore';
 import {
   _resetDriveCachesForTests,
   ensureRootFolder,
+  savePdfToDrive,
   saveProjectScore,
   type DriveProject,
 } from './googleDrive';
@@ -203,5 +204,61 @@ describe('googleDrive saveProjectScore recovery', () => {
     expect(createCalls).toBe(1);
     expect(first).toBe('root-only-once');
     expect(second).toBe('root-only-once');
+  });
+
+  it('uploads a new PDF inside the active project folder and updates it in place on re-save', async () => {
+    let existingId: string | null = null;
+    const methods: string[] = [];
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method || 'GET';
+
+      if (method === 'GET' && url.includes('/files/proj-42?fields=id,trashed')) {
+        return jsonResponse({ id: 'proj-42', trashed: false });
+      }
+      if (method === 'GET' && url.includes('vatapi.pdf')) {
+        return jsonResponse({ files: existingId ? [{ id: existingId, name: 'vatapi.pdf' }] : [] });
+      }
+      if (method === 'POST' && url.includes('/upload/drive/v3/files?uploadType=multipart')) {
+        methods.push('POST');
+        existingId = 'pdf-file-1';
+        return jsonResponse({
+          id: 'pdf-file-1',
+          name: 'vatapi.pdf',
+          webViewLink: 'https://drive.google.com/file/d/pdf-file-1/view',
+        });
+      }
+      if (method === 'PATCH' && url.includes('/upload/drive/v3/files/pdf-file-1')) {
+        methods.push('PATCH');
+        return jsonResponse({
+          id: 'pdf-file-1',
+          name: 'vatapi.pdf',
+          webViewLink: 'https://drive.google.com/file/d/pdf-file-1/view',
+        });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    const project: DriveProject = { id: 'proj-42', name: 'Vātāpi' };
+    const blob = new Blob(['%PDF-1.4 fake'], { type: 'application/pdf' });
+
+    const first = await savePdfToDrive('fake-token', blob, 'vatapi.pdf', {
+      project,
+      rootFolderName: 'Carnatic Notation Studio',
+    });
+    expect(first.updated).toBe(false);
+    expect(first.folderPath).toBe('Carnatic Notation Studio/Vātāpi');
+    expect(first.webViewLink).toContain('pdf-file-1');
+
+    const second = await savePdfToDrive('fake-token', blob, 'vatapi.pdf', {
+      project,
+      rootFolderName: 'Carnatic Notation Studio',
+    });
+    expect(second.updated).toBe(true);
+    expect(second.id).toBe('pdf-file-1');
+    expect(methods).toEqual(['POST', 'PATCH']);
   });
 });
