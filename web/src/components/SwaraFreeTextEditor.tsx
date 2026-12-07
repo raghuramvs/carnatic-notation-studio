@@ -34,7 +34,7 @@ import {
   rippleShiftSyllables,
   setUnitSyllable,
 } from '../utils/sahityaAlign';
-import { isCycleBoundaryBefore } from '../utils/talaLayout';
+import { getVisualRowSlicesForCells, isCycleBoundaryBefore } from '../utils/talaLayout';
 import {
   formatSahityaForScript,
   getSahityaFontClass,
@@ -702,15 +702,13 @@ export function SwaraFreeTextEditor({
   const nonconformantCellCount = snap.cells.filter((c) => !c.conformant).length;
   const cycleCellCount = snap.layout.cyclePattern.length;
   const visualRows =
-    snap.layout.rows.length > 0
-      ? snap.layout.rows
-      : [{ startCell: 0, endCell: snap.cells.length, aksharas: snap.totalDuration }];
+    snap.cells.length > 0
+      ? getVisualRowSlicesForCells(snap.cells.length, snap.layout)
+      : [{ startCell: 0, endCell: 0 }];
 
   const cycleLabel =
-    snap.layout.cyclesPerLine > 1
-      ? snap.activeCycles < snap.layout.cyclesPerLine
-        ? ` · ${snap.activeCycles} of ${snap.layout.cyclesPerLine} cycles`
-        : ` · ${snap.layout.cyclesPerLine} cycles`
+    snap.activeCycles > 1
+      ? ` · ${snap.activeCycles} cycles`
       : snap.layout.rows.length > 1
         ? ` · ${snap.layout.rows.length} rows`
         : '';

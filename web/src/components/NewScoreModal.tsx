@@ -272,7 +272,7 @@ export function NewScoreModal({
           <label className="flex flex-col gap-1">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
-                Line Layout
+                Line Wrap (rendering)
               </span>
               <span className="text-[11px] text-[#1F4B4C] dark:text-[#66C2C4] font-medium">
                 {activeLayout.summary}

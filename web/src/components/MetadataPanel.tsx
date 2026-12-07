@@ -228,7 +228,7 @@ export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: Metada
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
               <label className="flex items-center gap-2 text-xs text-[#5B5044] dark:text-[#C6BCAE]">
                 <span className="text-[10px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
-                  Line layout
+                  Line wrap (rendering)
                 </span>
                 <select
                   value={score.cycles_per_line ? String(score.cycles_per_line) : 'auto'}

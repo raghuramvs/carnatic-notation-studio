@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeTalaLayout,
   defaultCyclesPerLine,
+  getVisualRowSlicesForCells,
   isCycleBoundaryBefore,
   splitCellsIntoBalancedRows,
 } from './talaLayout';
@@ -83,5 +84,36 @@ describe('talaLayout — smart cycles-per-line & long-cycle splitting', () => {
     expect(adiTwo.cyclesPerLine).toBe(2);
     expect(adiTwo.lineAksharas).toBe(16);
     expect(adiTwo.rows.length).toBe(1);
+  });
+
+  it('wraps multi-avartana sangatis cleanly according to cycles_per_line without capping length', () => {
+    // 4-cycle Rūpaka saṅgati (8 cells) rendered at auto 2 cycles/line -> 2 visual rows of 2 cycles
+    const rupakaAuto = computeTalaLayout([2, 4]);
+    expect(getVisualRowSlicesForCells(8, rupakaAuto)).toEqual([
+      { startCell: 0, endCell: 4 },
+      { startCell: 4, endCell: 8 },
+    ]);
+
+    // Same 4-cycle Rūpaka saṅgati rendered at 1 cycle/line -> 4 visual rows of 1 cycle
+    const rupakaOne = computeTalaLayout([2, 4], 1);
+    expect(getVisualRowSlicesForCells(8, rupakaOne)).toEqual([
+      { startCell: 0, endCell: 2 },
+      { startCell: 2, endCell: 4 },
+      { startCell: 4, endCell: 6 },
+      { startCell: 6, endCell: 8 },
+    ]);
+
+    // Same 4-cycle Rūpaka saṅgati rendered at explicit 4 cycles/line -> 1 visual row
+    const rupakaFour = computeTalaLayout([2, 4], 4);
+    expect(getVisualRowSlicesForCells(8, rupakaFour)).toEqual([{ startCell: 0, endCell: 8 }]);
+
+    // 2-cycle Miśra Dhruva saṅgati (8 cells = 2 cycles × 4 cells) -> 4 balanced sub-rows
+    const dhruva = computeTalaLayout([7, 2, 7, 7]);
+    expect(getVisualRowSlicesForCells(8, dhruva)).toEqual([
+      { startCell: 0, endCell: 2 },
+      { startCell: 2, endCell: 4 },
+      { startCell: 4, endCell: 6 },
+      { startCell: 6, endCell: 8 },
+    ]);
   });
 });

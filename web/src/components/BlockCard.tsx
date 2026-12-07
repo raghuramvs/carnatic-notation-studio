@@ -72,7 +72,10 @@ export function BlockCard({
   }
 
   function addCell() {
-    const nextExpected = layout.linePattern[block.cells.length] ?? pattern?.[0] ?? 1;
+    const nextExpected =
+      layout.cyclePattern.length > 0
+        ? layout.cyclePattern[block.cells.length % layout.cyclePattern.length]
+        : 1;
     onChange({
       ...block,
       cells: [...deepClone(block.cells), scaffoldCell(nextExpected, ',')],
@@ -242,7 +245,11 @@ export function BlockCard({
               <CellEditor
                 key={ci}
                 cell={cell}
-                expected={isBridge ? null : (layout.linePattern[ci] ?? null)}
+                expected={
+                  isBridge || layout.cyclePattern.length === 0
+                    ? null
+                    : layout.cyclePattern[ci % layout.cyclePattern.length]
+                }
                 allowedSwaras={allowedSwaras}
                 sahityaScript={sahityaScript}
                 blockIndex={index}

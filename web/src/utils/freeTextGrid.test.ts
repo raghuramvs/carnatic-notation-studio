@@ -84,19 +84,23 @@ describe('freeTextGrid — snap to grid & conformance', () => {
     expect(snap.cells[1].conformant).toBe(false);
   });
 
-  it('highlights underfilled lines and cycle overflow separately', () => {
+  it('highlights underfilled cycles and automatically opens new cycles without overflow', () => {
     const short = snapUnitsToGrid(makeUnits('SRG', 0), [2, 2], { cyclesPerLine: 1 });
     expect(short.cycleConformant).toBe(false);
     expect(short.canSnapCleanly).toBe(false);
     expect(short.cells[0].conformant).toBe(true);
     expect(short.cells[1].conformant).toBe(false);
 
-    const over = snapUnitsToGrid(makeUnits('SRGMP', 0), [2, 2], { cyclesPerLine: 1 });
-    expect(over.cycleConformant).toBe(false);
-    expect(over.cells[0].conformant).toBe(true);
-    expect(over.cells[1].conformant).toBe(true);
-    expect(over.overflow.length).toBe(1);
-    expect(over.overflow[0].unit.n).toBe('P');
+    // 5th beat opens cycle 2 cleanly (no red overflow bucket!) and flags cycle 2 as incomplete
+    const nextCycle = snapUnitsToGrid(makeUnits('SRGMP', 0), [2, 2], { cyclesPerLine: 1 });
+    expect(nextCycle.overflow.length).toBe(0);
+    expect(nextCycle.activeCycles).toBe(2);
+    expect(nextCycle.cycleConformant).toBe(false);
+    expect(nextCycle.cells[0].conformant).toBe(true);
+    expect(nextCycle.cells[1].conformant).toBe(true);
+    expect(nextCycle.cells[2].units[0].unit.n).toBe('P');
+    expect(nextCycle.cells[2].conformant).toBe(false);
+    expect(nextCycle.cells[3].conformant).toBe(false);
   });
 
   it('supports repeated underlining and octave dots on highlighted ranges', () => {
@@ -164,5 +168,21 @@ describe('freeTextGrid — snap to grid & conformance', () => {
     expect(twoCycles.activeCycles).toBe(2);
     expect(twoCycles.canSnapCleanly).toBe(true);
     expect(twoCycles.toScoreCells().length).toBe(4);
+
+    // 3 complete cycles (18 aksharas) in 2-cycle/line Rūpaka -> snaps cleanly, cycle 4 is optional ghost
+    const threeCycles = snapUnitsToGrid(makeUnits('SRGMPDSRGMPDSRGMPD', 0), [2, 4]);
+    expect(threeCycles.activeCycles).toBe(3);
+    expect(threeCycles.overflow.length).toBe(0);
+    expect(threeCycles.canSnapCleanly).toBe(true);
+    expect(threeCycles.toScoreCells().length).toBe(6);
+    expect(threeCycles.cells[6].isOptionalGhost).toBe(true);
+    expect(threeCycles.cells[6].conformant).toBe(true);
+
+    // 4 complete cycles (24 aksharas) in 2-cycle/line Rūpaka -> snaps cleanly into 8 cells (no overflow!)
+    const fourCycles = snapUnitsToGrid(makeUnits('SRGMPDSRGMPDSRGMPDSRGMPD', 0), [2, 4]);
+    expect(fourCycles.activeCycles).toBe(4);
+    expect(fourCycles.overflow.length).toBe(0);
+    expect(fourCycles.canSnapCleanly).toBe(true);
+    expect(fourCycles.toScoreCells().length).toBe(8);
   });
 });

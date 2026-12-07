@@ -155,6 +155,33 @@ describe('latexExport parity with render_notation.py', () => {
     expect(dhruvaTex).toContain('\\sangati{1.}{\\dpipe');
     expect(dhruvaTex).toContain('\\sangati{}{\\pipe');
   });
+
+  it('audits and exports a 4-cycle Rupaka sangati cleanly across any cycles_per_line setting', () => {
+    const rupaka = createNewScore({
+      title: 'Rūpaka 4-Cycle Test',
+      raga: 'Mōhanam',
+      tala: 'Rūpaka',
+      arohana: "S R2 G3 P D2 S'",
+      avarohana: "S' D2 P G3 R2 S",
+      cell_aksharas: [2, 4],
+    });
+    // Expand sangati 1 to 4 complete āvartanas (8 cells = 24 aksharas)
+    rupaka.blocks[0].cells = [
+      ...rupaka.blocks[0].cells,
+      ...rupaka.blocks[0].cells.map((c) => c.map((u) => ({ ...u }))),
+    ];
+    expect(rupaka.blocks[0].cells.length).toBe(8);
+
+    // Balanced regardless of rendering wrap (auto=2, 1, or 4 cycles/line)
+    expect(auditScore(rupaka).badCells).toBe(0);
+    expect(auditScore({ ...rupaka, cycles_per_line: 1 }).badCells).toBe(0);
+    expect(auditScore({ ...rupaka, cycles_per_line: 4 }).badCells).toBe(0);
+
+    // Auto 2 cycles/line wraps the 4-cycle sangati into 2 \sangati LaTeX rows (numbered on row 1 only)
+    const tex = renderScoreToLatex(rupaka);
+    expect(tex).toContain('\\sangati{1.}{\\dpipe');
+    expect(tex).toContain('\\sangati{}{\\dpipe');
+  });
 });
 
 describe('allowlist verification', () => {

@@ -189,9 +189,10 @@ export function computeTalaLayout(
   }
   const lineAksharas = cycleAksharas * cyclesPerLine;
 
-  // Split long single-cycle lines (or oversized multi-cycle overrides) across balanced visual rows
+  // Split long single-cycle tāḷas (>18 aksharas, e.g. Dhruva) across balanced visual sub-rows;
+  // when the user explicitly selects multiple cycles/line, honor that wrapping choice directly.
   const rows =
-    lineAksharas > MAX_COMFORTABLE_ROW_AKSHARAS
+    cyclesPerLine === 1 && lineAksharas > MAX_COMFORTABLE_ROW_AKSHARAS
       ? splitCellsIntoBalancedRows(linePattern, MAX_COMFORTABLE_ROW_AKSHARAS)
       : [{ startCell: 0, endCell: linePattern.length, aksharas: lineAksharas }];
 
@@ -231,25 +232,30 @@ export function isCycleBoundaryBefore(cellIndex: number, cycleCellCount: number)
 
 /**
  * Computes visual row slices for an actual rendered `cells` array of arbitrary length
- * (e.g. a 1-cycle block in a 2-cycle score, or a 14-cell Dhruva block split across 2 rows).
+ * (e.g. a 4-cycle Rūpaka saṅgati wrapping across 2 visual rows of 2 cycles each,
+ * or a 2-cycle Dhruva saṅgati splitting into 4 balanced visual sub-rows).
+ *
+ * `layout.cyclesPerLine` / `layout.rows` governs visual wrapping ONLY — never
+ * caps how many āvartanas a single saṅgati can contain.
  */
 export function getVisualRowSlicesForCells(
   cellCount: number,
   layout: TalaLineLayout,
 ): Array<{ startCell: number; endCell: number }> {
   if (cellCount <= 0) return [];
-  if (layout.rows.length <= 1) {
+  const lineCellCount = layout.linePattern.length;
+  if (lineCellCount <= 0 || layout.rows.length === 0) {
     return [{ startCell: 0, endCell: cellCount }];
   }
 
   const out: Array<{ startCell: number; endCell: number }> = [];
-  for (const r of layout.rows) {
-    if (r.startCell >= cellCount) break;
-    out.push({ startCell: r.startCell, endCell: Math.min(r.endCell, cellCount) });
-  }
-  const lastEnd = out.length > 0 ? out[out.length - 1].endCell : 0;
-  if (lastEnd < cellCount) {
-    out.push({ startCell: lastEnd, endCell: cellCount });
+  for (let offset = 0; offset < cellCount; offset += lineCellCount) {
+    for (const r of layout.rows) {
+      const start = offset + r.startCell;
+      if (start >= cellCount) break;
+      const end = Math.min(offset + r.endCell, cellCount);
+      out.push({ startCell: start, endCell: end });
+    }
   }
   return out;
 }

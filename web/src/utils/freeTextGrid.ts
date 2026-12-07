@@ -170,27 +170,28 @@ export interface SnappedCell {
 
 export interface GridSnapResult {
   cells: SnappedCell[];
-  /** Units that spill past the full line's multi-cycle capacity */
+  /** Always empty for patterned grids since a saṅgati may span any number of āvartanas */
   overflow: SnappedUnit[];
   totalDuration: number;
-  /** Expected aksharas for the currently targeted number of cycles (1..cyclesPerLine) */
+  /** Expected aksharas for the currently active number of āvartanas (1, 2, 3, ...) */
   expectedCycleDuration: number | null;
-  /** Full multi-cycle line layout (cyclesPerLine, split rows, barlines) */
+  /** Rendering layout (cyclesPerLine visual wrapping, split rows, barlines) */
   layout: TalaLineLayout;
-  /** Number of complete cycles currently occupied (1..cyclesPerLine), or 0 if empty */
+  /** Number of āvartanas (cycles) currently spanned by this saṅgati */
   activeCycles: number;
-  /** True when cycle total matches AND every active cell conforms with zero straddles/overflow */
+  /** True when cycle total matches an exact multiple of cycleAksharas AND every active cell conforms with zero straddles */
   canSnapCleanly: boolean;
-  /** True when total duration equals an exact whole multiple (1..cyclesPerLine) of cycleAksharas */
+  /** True when total duration equals an exact whole multiple (1, 2, 3, ...) of cycleAksharas */
   cycleConformant: boolean;
   /** Canonical ScoreCell[] ready to store in block.cells */
   toScoreCells: () => ScoreCell[];
 }
 
 /**
- * Snaps a flat stream of swara units onto a tāla's smart multi-cycle / split-row
- * layout using cumulative beat intervals, detecting underfilled cells, overfilled
- * cells, boundary-straddling notes, and cycle overflow.
+ * Snaps a flat stream of swara units onto an unbounded sequence of āvartanas
+ * (cycles) of `cyclePattern`. A single saṅgati can span 1, 2, 3, 4, or any number
+ * of āvartanas without overflowing; `cyclesPerLine` controls ONLY how those
+ * cycles wrap visually across rows.
  */
 export function snapUnitsToGrid(
   units: ScoreUnit[],
@@ -201,7 +202,7 @@ export function snapUnitsToGrid(
   const layout = computeTalaLayout(cyclePattern, options.cyclesPerLine);
 
   // No pattern or eduppu bridge line -> single freeform cell, always conformant
-  if (options.isBridge || layout.linePattern.length === 0) {
+  if (options.isBridge || layout.cyclePattern.length === 0 || layout.cycleAksharas <= 0) {
     let t = 0;
     const snappedUnits: SnappedUnit[] = units.map((unit, flatIndex) => {
       const dur = unitDuration(unit);
@@ -236,20 +237,34 @@ export function snapUnitsToGrid(
     };
   }
 
-  const linePattern = layout.linePattern;
-  const cycleCellCount = layout.cyclePattern.length;
+  const singleCyclePattern = layout.cyclePattern;
+  const cycleCellCount = singleCyclePattern.length;
   const cycleTotal = layout.cycleAksharas;
-  const lineTotal = layout.lineAksharas;
 
-  // Compute cumulative cell boundaries [B_0, B_1, ..., B_k] across the full line
+  // How many āvartanas (cycles) this saṅgati currently occupies (unbounded: 1, 2, 3, 4, ...)
+  const activeCycles =
+    totalDuration <= EPS ? 1 : Math.max(1, Math.ceil((totalDuration - EPS) / cycleTotal));
+  const activeExpectedDuration = activeCycles * cycleTotal;
+
+  // Pad the rendered grid to a clean visual row multiple of `cyclesPerLine` so trailing
+  // slots on the current row appear as subtle optional ghosts (never red errors).
+  const displayCycles =
+    Math.ceil(activeCycles / layout.cyclesPerLine) * layout.cyclesPerLine;
+
+  const expandedPattern: number[] = [];
+  for (let c = 0; c < displayCycles; c++) {
+    expandedPattern.push(...singleCyclePattern);
+  }
+
+  // Compute cumulative cell boundaries [B_0, B_1, ..., B_k] across all displayed cycles
   const boundaries: number[] = [0];
-  for (const ak of linePattern) {
+  for (const ak of expandedPattern) {
     boundaries.push(boundaries[boundaries.length - 1] + ak);
   }
 
-  const buckets: SnappedUnit[][] = linePattern.map(() => []);
+  const buckets: SnappedUnit[][] = expandedPattern.map(() => []);
   const overflow: SnappedUnit[] = [];
-  const bleedIntoCell: boolean[] = linePattern.map(() => false);
+  const bleedIntoCell: boolean[] = expandedPattern.map(() => false);
 
   let t = 0;
   units.forEach((unit, flatIndex) => {
@@ -258,13 +273,8 @@ export function snapUnitsToGrid(
     const end = t + dur;
     t = end;
 
-    if (start >= lineTotal - EPS) {
-      overflow.push({ unit, flatIndex, start, end, straddlesBoundary: false });
-      return;
-    }
-
     let ci = 0;
-    while (ci < linePattern.length - 1 && start >= boundaries[ci + 1] - EPS) {
+    while (ci < expandedPattern.length - 1 && start >= boundaries[ci + 1] - EPS) {
       ci += 1;
     }
 
@@ -273,7 +283,7 @@ export function snapUnitsToGrid(
     buckets[ci].push({ unit, flatIndex, start, end, straddlesBoundary: straddles });
 
     if (straddles) {
-      for (let nextCi = ci + 1; nextCi < linePattern.length; nextCi++) {
+      for (let nextCi = ci + 1; nextCi < expandedPattern.length; nextCi++) {
         if (end > boundaries[nextCi] + EPS) {
           bleedIntoCell[nextCi] = true;
         }
@@ -281,24 +291,14 @@ export function snapUnitsToGrid(
     }
   });
 
-  // Determine how many cycles the user has actively entered into (1..cyclesPerLine).
-  // E.g. in 2-cycle Rūpaka (6 + 6 = 12):
-  //   0..6 aksharas -> activeCycles = 1 (cycle 2 cells remain subtle optional ghosts!)
-  //   >6 aksharas   -> activeCycles = 2 (cycle 2 cells participate in conformance checking!)
-  const activeCycles =
-    totalDuration <= EPS
-      ? layout.cyclesPerLine
-      : Math.min(layout.cyclesPerLine, Math.max(1, Math.ceil((totalDuration - EPS) / cycleTotal)));
-  const activeExpectedDuration = activeCycles * cycleTotal;
-
-  const cells: SnappedCell[] = linePattern.map((expected, ci) => {
+  const cells: SnappedCell[] = expandedPattern.map((expected, ci) => {
     const cycleIndex = Math.floor(ci / cycleCellCount);
     const cellUnits = buckets[ci];
     const duration = cellUnits.reduce((sum, su) => sum + unitDuration(su.unit), 0);
     const hasStraddle = cellUnits.some((su) => su.straddlesBoundary);
     const hasBleedIn = bleedIntoCell[ci];
 
-    // Unused trailing cycle in a multi-cycle line when user stopped cleanly at an earlier cycle
+    // Unused trailing cycle on the current visual row when user stopped cleanly at an earlier cycle
     const isOptionalGhost =
       totalDuration > EPS &&
       cycleIndex >= activeCycles &&
@@ -354,9 +354,6 @@ export function snapUnitsToGrid(
         if (c.units.length > 0) {
           scoreCells.push(c.units.map((su) => deepClone(su.unit)));
         }
-      }
-      if (overflow.length > 0) {
-        scoreCells.push(overflow.map((su) => deepClone(su.unit)));
       }
       return scoreCells;
     },

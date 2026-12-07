@@ -197,19 +197,24 @@ export function auditScore(score: CarnaticScore): ScoreAuditSummary {
         }
       }
 
-      if (!checkBridge || layout.linePattern.length === 0) return;
+      if (!checkBridge || layout.cyclePattern.length === 0) return;
       checkedCells += 1;
-      const expected = layout.linePattern[ci];
-      if (expected == null) {
-        // Overflow cell beyond the line's multi-cycle pattern
-        badCells += 1;
-        return;
-      }
+      const expected = layout.cyclePattern[ci % layout.cyclePattern.length];
       const total = cellDuration(cell);
       if (Math.abs(total - expected) > 1e-6) {
         badCells += 1;
       }
     });
+
+    // If a non-bridge saṅgati ends mid-cycle (incomplete trailing āvartana), flag it
+    if (
+      checkBridge &&
+      layout.cyclePattern.length > 0 &&
+      block.cells.length > 0 &&
+      block.cells.length % layout.cyclePattern.length !== 0
+    ) {
+      badCells += 1;
+    }
   }
 
   return { totalCells, checkedCells, badCells, outOfRagaNotes, unresolvedMarks };
