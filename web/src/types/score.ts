@@ -48,6 +48,8 @@ export interface SahityaSection {
 
 export interface CarnaticScore {
   title: string;
+  /** Optional composer name (e.g. "Tyāgarāja", "Muttusvāmi Dīkṣitar") */
+  composer?: string;
   raga: string;
   raga_note?: string;
   tala: string;

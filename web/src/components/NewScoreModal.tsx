@@ -25,6 +25,7 @@ export function NewScoreModal({
 
   const [projectName, setProjectName] = useState('');
   const [title, setTitle] = useState('');
+  const [composer, setComposer] = useState('');
   const [ragaPresetId, setRagaPresetId] = useState(defaultRaga.id);
   const [raga, setRaga] = useState(defaultRaga.raga);
   const [ragaNote, setRagaNote] = useState(defaultRaga.raga_note);
@@ -43,6 +44,7 @@ export function NewScoreModal({
     if (open) {
       setProjectName('');
       setTitle('');
+      setComposer('');
       setCyclesOverride('auto');
       setError('');
     }
@@ -90,6 +92,7 @@ export function NewScoreModal({
     try {
       const score = createNewScore({
         title: title.trim() || cleanProjectName,
+        ...(composer.trim() ? { composer: composer.trim() } : {}),
         raga,
         raga_note: ragaNote,
         tala,
@@ -152,17 +155,31 @@ export function NewScoreModal({
             )}
           </label>
 
-          <label className="flex flex-col gap-1">
-            <span className="text-[11px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
-              Krithi Title (optional — defaults to project name)
-            </span>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={projectName.trim() || 'Same as project name'}
-              className="px-3 py-1.5 text-sm font-serif bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#E4D9C2] dark:border-[#36312A] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
-            />
-          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
+                Krithi Title (optional)
+              </span>
+              <input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={projectName.trim() || 'Same as project name'}
+                className="px-3 py-1.5 text-sm font-serif bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#E4D9C2] dark:border-[#36312A] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
+                Composer (optional)
+              </span>
+              <input
+                value={composer}
+                onChange={(e) => setComposer(e.target.value)}
+                placeholder="e.g. Tyāgarāja, Muttusvāmi Dīkṣitar"
+                className="px-3 py-1.5 text-sm font-serif bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#E4D9C2] dark:border-[#36312A] rounded-md focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
+              />
+            </label>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="flex flex-col gap-1">

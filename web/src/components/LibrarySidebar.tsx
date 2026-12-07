@@ -64,6 +64,7 @@ export function LibrarySidebar({
     return (
       p.name.toLowerCase().includes(q) ||
       (p.appProperties?.title || '').toLowerCase().includes(q) ||
+      (p.appProperties?.composer || '').toLowerCase().includes(q) ||
       (p.appProperties?.raga || '').toLowerCase().includes(q) ||
       (p.appProperties?.tala || '').toLowerCase().includes(q)
     );
@@ -127,7 +128,7 @@ export function LibrarySidebar({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter projects, rāga, tāḷa…"
+            placeholder="Filter projects, composer, rāga, tāḷa…"
             className="w-full pl-7 pr-2.5 py-1 text-xs rounded-md bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#E4D9C2] dark:border-[#36312A] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none placeholder:text-[#B8AA8F] dark:placeholder:text-[#696054]"
           />
         </div>
@@ -157,7 +158,11 @@ export function LibrarySidebar({
           filtered.map((project) => {
             const active = project.id === activeProjectId;
             const isRenaming = renamingId === project.id;
-            const subtitle = [project.appProperties?.raga, project.appProperties?.tala]
+            const subtitle = [
+              project.appProperties?.composer,
+              project.appProperties?.raga,
+              project.appProperties?.tala,
+            ]
               .filter(Boolean)
               .join(' · ');
 

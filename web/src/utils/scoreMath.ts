@@ -103,6 +103,7 @@ export function scaffoldEduppuBridge(note = 'return to Pallavi'): ScoreBlock {
 
 export function createNewScore(params: {
   title: string;
+  composer?: string;
   raga: string;
   raga_note?: string;
   tala: string;
@@ -118,6 +119,7 @@ export function createNewScore(params: {
 
   return {
     title: params.title.trim() || 'Untitled Krithi',
+    ...(params.composer?.trim() ? { composer: params.composer.trim() } : {}),
     raga: params.raga.trim(),
     ...(params.raga_note?.trim() ? { raga_note: params.raga_note.trim() } : {}),
     tala: params.tala.trim(),
@@ -256,6 +258,9 @@ export function parseScoreJson(rawText: string): CarnaticScore {
 
   const score: CarnaticScore = {
     title: typeof parsed.title === 'string' ? parsed.title : 'Untitled score',
+    ...(typeof parsed.composer === 'string' && parsed.composer.trim()
+      ? { composer: parsed.composer }
+      : {}),
     raga: typeof parsed.raga === 'string' ? parsed.raga : '',
     ...(typeof parsed.raga_note === 'string' ? { raga_note: parsed.raga_note } : {}),
     tala: typeof parsed.tala === 'string' ? parsed.tala : '',

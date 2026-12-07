@@ -106,7 +106,7 @@ const LATEX_TEMPLATE = `% ======================================================
 
 \\begin{center}
 {\\Large\\bfseries %%TITLE%%}\\\\[5pt]
-R\\=aga: %%RAGA%%%%RAGANOTE%%\\\\
+%%COMPOSER%%R\\=aga: %%RAGA%%%%RAGANOTE%%\\\\
 T\\=a\\d{l}a: %%TALA%%\\\\[3pt]
 \\=Ar\\=oha\\d{n}a:\\ \\ %%AROHANA%%\\qquad Avar\\=oha\\d{n}a:\\ \\ %%AVAROHANA%%
 \\end{center}
@@ -271,9 +271,11 @@ export function renderScoreToLatex(score: CarnaticScore): string {
   }
 
   const ragaNote = score.raga_note?.trim() || '';
+  const composer = score.composer?.trim() || '';
   const notesLatex = (score.notes || []).map((n) => toLatexAccents(n)).join('\\\\\n');
 
   return LATEX_TEMPLATE.replace('%%TITLE%%', () => toLatexAccents(score.title || ''))
+    .replace('%%COMPOSER%%', () => (composer ? `Composer: ${toLatexAccents(composer)}\\\\\n` : ''))
     .replace('%%RAGANOTE%%', () => (ragaNote ? ` \\quad (${toLatexAccents(ragaNote)})` : ''))
     .replace('%%RAGA%%', () => toLatexAccents(score.raga || ''))
     .replace('%%TALA%%', () => toLatexAccents(score.tala || ''))

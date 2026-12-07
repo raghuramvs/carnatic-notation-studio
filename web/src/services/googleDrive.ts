@@ -52,6 +52,7 @@ export interface DriveProject {
   appProperties?: {
     kind?: string;
     title?: string;
+    composer?: string;
     raga?: string;
     tala?: string;
   };
@@ -72,6 +73,7 @@ function buildAppProperties(score: CarnaticScore): Record<string, string> {
     app: 'carnatic-notation-studio',
     kind: 'project',
     title: trim(score.title),
+    composer: trim(score.composer),
     raga: trim(score.raga),
     tala: trim(score.tala),
   };

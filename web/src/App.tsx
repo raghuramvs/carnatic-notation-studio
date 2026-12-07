@@ -21,6 +21,7 @@ import {
   slugifyFilename,
 } from './utils/scoreMath';
 import { computeTalaLayout } from './utils/talaLayout';
+import { formatNotationSectionAsText, getNotationSectionBlocks } from './utils/sectionText';
 import { renderScoreToLatex } from './utils/latexExport';
 import { useHistory } from './utils/useHistory';
 import { useTheme } from './utils/useTheme';
@@ -494,7 +495,9 @@ export default function App() {
         hasScore={Boolean(score)}
         projectName={currentProjectName}
         title={score?.title || ''}
-        subtitle={score ? [score.raga, score.tala].filter(Boolean).join(' · ') : ''}
+        subtitle={
+          score ? [score.composer, score.raga, score.tala].filter(Boolean).join(' · ') : ''
+        }
         audit={audit}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
@@ -636,7 +639,11 @@ export default function App() {
                             </span>
                           </div>
                           <span className="text-[11px] text-[#8A7A5C] dark:text-[#9E9281] truncate">
-                            {[p.appProperties?.raga, p.appProperties?.tala]
+                            {[
+                              p.appProperties?.composer,
+                              p.appProperties?.raga,
+                              p.appProperties?.tala,
+                            ]
                               .filter(Boolean)
                               .join(' · ')}
                           </span>
@@ -669,8 +676,24 @@ export default function App() {
               />
 
               <div className="flex flex-col gap-4">
-                {score.blocks.map((block, bi) =>
-                  viewMode === 'freetext' ? (
+                {score.blocks.map((block, bi) => {
+                  const startsSection = Boolean(block.section?.trim()) || bi === 0;
+                  const sectionLineCount = startsSection
+                    ? getNotationSectionBlocks(score.blocks, bi).length
+                    : undefined;
+                  const handleCopySection = startsSection
+                    ? () => {
+                        const text = formatNotationSectionAsText(
+                          score.blocks,
+                          bi,
+                          activeLayout,
+                          sahityaScript,
+                        );
+                        if (text) navigator.clipboard?.writeText(text);
+                      }
+                    : undefined;
+
+                  return viewMode === 'freetext' ? (
                     <FreeTextBlockCard
                       key={bi}
                       block={block}
@@ -681,6 +704,8 @@ export default function App() {
                       allowedSwaras={allowedSwaras}
                       sahityaHeader={score.sahitya}
                       sahityaScript={sahityaScript}
+                      sectionLineCount={sectionLineCount}
+                      onCopySection={handleCopySection}
                       onChange={(nb) => updateBlock(bi, nb)}
                       onDuplicate={() => duplicateBlock(bi)}
                       onMove={(d) => moveBlock(bi, d)}
@@ -697,14 +722,16 @@ export default function App() {
                       cyclesPerLine={score.cycles_per_line}
                       allowedSwaras={allowedSwaras}
                       sahityaScript={sahityaScript}
+                      sectionLineCount={sectionLineCount}
+                      onCopySection={handleCopySection}
                       onChange={(nb) => updateBlock(bi, nb)}
                       onDuplicate={() => duplicateBlock(bi)}
                       onMove={(d) => moveBlock(bi, d)}
                       onInsertBelow={() => insertBlockBelow(bi)}
                       onRemove={() => removeBlock(bi)}
                     />
-                  ),
-                )}
+                  );
+                })}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button

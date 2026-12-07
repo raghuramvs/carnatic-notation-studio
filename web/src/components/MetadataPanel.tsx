@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Plus, Trash2, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, Trash2, Sparkles, ClipboardCopy, Check } from 'lucide-react';
 import type { CarnaticScore, SahityaSection } from '../types/score';
 import { RAGA_PRESETS, TALA_PRESETS } from '../data/presets';
 import { deepClone, getPatternArray } from '../utils/scoreMath';
 import { computeTalaLayout } from '../utils/talaLayout';
+import { formatAllSahityaAsText, formatSahityaSectionAsText } from '../utils/sectionText';
 import {
   formatSahityaForScript,
   parseSahityaFromScript,
@@ -18,10 +19,20 @@ interface MetadataPanelProps {
 
 export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: MetadataPanelProps) {
   const [open, setOpen] = useState(true);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const pattern = getPatternArray(score);
   const avartaTotal = pattern.reduce((sum, n) => sum + n, 0);
   const autoLayout = computeTalaLayout(pattern, null);
   const activeLayout = computeTalaLayout(pattern, score.cycles_per_line);
+
+  function copyWithFeedback(key: string, text: string) {
+    if (!text) return;
+    navigator.clipboard?.writeText(text);
+    setCopiedKey(key);
+    window.setTimeout(() => {
+      setCopiedKey((prev) => (prev === key ? null : prev));
+    }, 1500);
+  }
 
   function updateField<K extends keyof CarnaticScore>(field: K, value: CarnaticScore[K]) {
     onChange({ ...score, [field]: value });
@@ -91,7 +102,7 @@ export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: Metada
       >
         <span className="flex items-center gap-2">
           {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-          Rāga · Tāḷa · Grid · Sāhitya
+          Composer · Rāga · Tāḷa · Grid · Sāhitya
         </span>
         <span className="text-[11px] font-normal normal-case tracking-normal text-[#8A7A5C] dark:text-[#9E9281]">
           {pattern.length > 0
@@ -145,20 +156,22 @@ export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: Metada
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {(
               [
-                ['title', 'Title'],
-                ['raga', 'Rāga'],
-                ['raga_note', 'Rāga note (mēḷakarta / janya)'],
-                ['tala', 'Tāḷa'],
-                ['arohana', 'Ārōhaṇa (used for scale audit)'],
-                ['avarohana', 'Avarōhaṇa (used for scale audit)'],
+                ['title', 'Title', ''],
+                ['composer', 'Composer', 'e.g. Tyāgarāja, Muttusvāmi Dīkṣitar'],
+                ['raga', 'Rāga', ''],
+                ['raga_note', 'Rāga note (mēḷakarta / janya)', ''],
+                ['tala', 'Tāḷa', ''],
+                ['arohana', 'Ārōhaṇa (used for scale audit)', ''],
+                ['avarohana', 'Avarōhaṇa (used for scale audit)', ''],
               ] as const
-            ).map(([field, label]) => (
+            ).map(([field, label, placeholder]) => (
               <label key={field} className="flex flex-col gap-0.5">
                 <span className="text-[10px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">{label}</span>
                 <input
                   value={(score[field] as string) || ''}
                   onChange={(e) => updateField(field, e.target.value)}
-                  className="font-serif text-sm text-[#2A2420] dark:text-[#EFEAE0] bg-transparent border-b border-[#E4D9C2] dark:border-[#342F29] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none py-0.5"
+                  placeholder={placeholder || undefined}
+                  className="font-serif text-sm text-[#2A2420] dark:text-[#EFEAE0] bg-transparent border-b border-[#E4D9C2] dark:border-[#342F29] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none py-0.5 placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
                 />
               </label>
             ))}
@@ -252,9 +265,31 @@ export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: Metada
 
           {/* Sahitya Header Block */}
           <div className="pt-3 border-t border-[#F1E9D6] dark:border-[#2E2A24] flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-[10px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
-                Sāhitya (running lyrics)
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="text-[10px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
+                  Sāhitya (running lyrics)
+                </div>
+                {sahitya.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyWithFeedback('all-sahitya', formatAllSahityaAsText(sahitya, sahityaScript))
+                    }
+                    title="Copy all sāhitya sections in the active script"
+                    className="flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[10px] font-medium text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
+                  >
+                    {copiedKey === 'all-sahitya' ? (
+                      <>
+                        <Check size={11} className="text-[#3F6B4A] dark:text-[#7FD197]" /> Copied
+                      </>
+                    ) : (
+                      <>
+                        <ClipboardCopy size={11} /> Copy all
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
               {sahityaScript !== 'iso' && (
                 <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#A9762F]/15 text-[#7A5016] dark:text-[#F0BE66]">
@@ -280,6 +315,27 @@ export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: Metada
                     }}
                     className="text-xs font-semibold uppercase tracking-wider text-[#1F4B4C] dark:text-[#66C2C4] bg-transparent border-b border-transparent focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"
                   />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyWithFeedback(
+                        `sahitya-${si}`,
+                        formatSahityaSectionAsText(sec, sahityaScript),
+                      )
+                    }
+                    className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+                    title={`Copy all lines of ${sec.section || 'this section'} in the active script`}
+                  >
+                    {copiedKey === `sahitya-${si}` ? (
+                      <>
+                        <Check size={11} className="text-[#3F6B4A] dark:text-[#7FD197]" /> Copied
+                      </>
+                    ) : (
+                      <>
+                        <ClipboardCopy size={11} /> Copy section
+                      </>
+                    )}
+                  </button>
                   <button
                     type="button"
                     onClick={() => setSahitya(sahitya.filter((_, i) => i !== si))}
