@@ -68,7 +68,7 @@ export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: Diacritic
         {/* 4-way Invertible Sāhitya Script Toggle: ISO 15919 | HK | ಕನ್ನಡ | देवनागरी */}
         <div className="flex items-center gap-1.5 pr-2 border-r border-[#E4D9C2] dark:border-[#342F29]">
           <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8A7A5C] dark:text-[#9E9281]">
-            Sāhitya
+            Script
           </span>
           <div
             className="flex items-center rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] p-0.5 text-[11px]"
@@ -151,8 +151,10 @@ export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: Diacritic
           <div className="text-[11px] text-[#5B5044] dark:text-[#C6BCAE]">
             {sahityaScript === 'kn' ? (
               <span>
-                <strong className="text-[#1F4B4C] dark:text-[#66C2C4]">ಕನ್ನಡ</strong> — type or paste
-                Kannada Unicode (stored as ISO 15919), or switch to{' '}
+                <strong className="text-[#1F4B4C] dark:text-[#66C2C4]">ಕನ್ನಡ</strong> — swaras &amp;
+                sāhitya in Kannada (long vowels contract: <span className="font-semibold">ಸಾ</span>{' '}
+                = S ,). Type swaras with <code className="font-mono">s r g m p d n ,</code> or
+                paste Kannada notation, or switch to{' '}
                 <button
                   type="button"
                   onClick={() => onChangeSahityaScript('hk')}
@@ -160,12 +162,15 @@ export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: Diacritic
                 >
                   Harvard-Kyoto
                 </button>{' '}
-                to type with an English keyboard.
+                for English-keyboard sāhitya.
               </span>
             ) : (
               <span>
-                <strong className="text-[#1F4B4C] dark:text-[#66C2C4]">देवनागरी</strong> — type or
-                paste Devanagari Unicode (stored as ISO 15919), or switch to{' '}
+                <strong className="text-[#1F4B4C] dark:text-[#66C2C4]">देवनागरी</strong> — swaras
+                &amp; sāhitya in Devanagari (long vowels contract:{' '}
+                <span className="font-semibold">सा</span> = S ,). Type swaras with{' '}
+                <code className="font-mono">s r g m p d n ,</code> or paste Devanagari notation, or
+                switch to{' '}
                 <button
                   type="button"
                   onClick={() => onChangeSahityaScript('hk')}
@@ -173,7 +178,7 @@ export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: Diacritic
                 >
                   Harvard-Kyoto
                 </button>{' '}
-                to type with an English keyboard.
+                for English-keyboard sāhitya.
               </span>
             )}
           </div>

@@ -6,6 +6,7 @@ import {
   type TalaLineLayout,
 } from './talaLayout';
 import { formatSahityaForScript, type SahityaScript } from './transliteration';
+import { buildCellDisplayTokens } from './swaraScript';
 
 /**
  * Formats a single running-lyrics Sāhitya section into plain text in the active script.
@@ -49,11 +50,11 @@ export function getNotationSectionBlocks(blocks: ScoreBlock[], startIndex: numbe
   return result;
 }
 
-function formatSwaraToken(unit: ScoreUnit): string {
+function formatSwaraToken(glyph: string, unit: ScoreUnit): string {
   if (unit.n === ',') return ',';
-  if (unit.oct === '.') return `${unit.n}.`;
-  if (unit.oct === "'") return `${unit.n}'`;
-  return unit.n;
+  if (unit.oct === '.') return `${glyph}.`;
+  if (unit.oct === "'") return `${glyph}'`;
+  return glyph;
 }
 
 function formatCellText(cell: ScoreCell, script: SahityaScript): { swara: string; sahitya: string } {
@@ -73,13 +74,14 @@ function formatCellText(cell: ScoreCell, script: SahityaScript): { swara: string
       i += 1;
     }
 
-    const tokens = run.map(formatSwaraToken);
-    const syls = run.map((unit) => formatSahityaForScript(unit.syl.trim(), script));
+    const displayTokens = buildCellDisplayTokens(run, script);
+    const tokens = displayTokens.map((tok) => formatSwaraToken(tok.text, tok.primary));
+    const syls = displayTokens.map((tok) => formatSahityaForScript(tok.primary.syl.trim(), script));
 
     // Align swara and sahitya token widths cleanly for plain-text readability
     const paddedSwaras: string[] = [];
     const paddedSyls: string[] = [];
-    for (let k = 0; k < run.length; k++) {
+    for (let k = 0; k < displayTokens.length; k++) {
       const w = Math.max(tokens[k].length, syls[k].length, 1);
       paddedSwaras.push(tokens[k].padEnd(w, ' '));
       paddedSyls.push(syls[k].padEnd(w, ' '));

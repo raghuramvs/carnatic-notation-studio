@@ -16,6 +16,11 @@ import {
   parseSahityaFromScript,
   type SahityaScript,
 } from '../utils/transliteration';
+import {
+  formatSwaraGlyph,
+  getSwaraFontClass,
+  parseSwaraInputStream,
+} from '../utils/swaraScript';
 
 interface UnitEditorProps {
   unit: ScoreUnit;
@@ -177,18 +182,26 @@ export function UnitEditor({
 
       <input
         data-nav={swaraAttr}
-        value={displayNoteToken(unit.n)}
+        value={formatSwaraGlyph(displayNoteToken(unit.n), sahityaScript, false)}
         onKeyDown={handleSwaraKeyDown}
         onChange={(e) => {
           const val = e.target.value.trim();
           if (val === '×' || val.toLowerCase() === 'x') {
             onChange({ ...unit, n: REST_TOKEN, oct: '' });
           } else {
-            onChange({ ...unit, n: val.slice(0, 2) || ',' });
+            const parsed = parseSwaraInputStream(val);
+            if (parsed.length > 0) {
+              const first = parsed[0];
+              onChange({ ...unit, n: first, oct: first === ',' ? '' : unit.oct });
+            } else {
+              onChange({ ...unit, n: val.slice(0, 2) || ',' });
+            }
           }
         }}
         aria-label="Swara"
-        className="w-9 text-center font-mono text-sm font-medium bg-transparent border-b border-[#D8CBAE] dark:border-[#453E36] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none text-[#2A2420] dark:text-[#EFEAE0]"
+        className={`w-9 text-center text-sm font-medium bg-transparent border-b border-[#D8CBAE] dark:border-[#453E36] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none text-[#2A2420] dark:text-[#EFEAE0] ${getSwaraFontClass(
+          sahityaScript,
+        )}`}
       />
 
       <div className="flex gap-0.5">

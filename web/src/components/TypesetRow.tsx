@@ -11,6 +11,11 @@ import {
   getSahityaFontClass,
   type SahityaScript,
 } from '../utils/transliteration';
+import {
+  buildCellDisplayTokens,
+  getSwaraFontClass,
+  isIndicSwaraScript,
+} from '../utils/swaraScript';
 
 interface TypesetRowProps {
   cells: ScoreCell[];
@@ -131,54 +136,70 @@ export function TypesetRow({
                     </span>
                   )}
                   <div className="flex flex-col items-stretch">
-                    {/* Swara row with continuous underline runs */}
+                    {/* Swara row with continuous underline runs (contracted long vowels in Kannada/Devanagari) */}
                     <div className="flex items-end min-h-[26px]">
-                      {runs.map((run, ri) => (
-                        <div
-                          key={ri}
-                          style={underlineDecoration(run[0].u)}
-                          className="flex items-center pb-[3px]"
-                        >
-                          {run.map((u, ui) => {
-                            const width = Math.max(18, (DUR[u.u] ?? 1) * aksharaPx);
-                            const isUnresolved = u.n.trim() === '?';
-                            return (
-                              <span
-                                key={ui}
-                                style={{ width: `${width}px` }}
-                                className={`relative inline-flex items-center justify-center font-mono text-[13px] leading-5 whitespace-nowrap ${
-                                  isUnresolved
-                                    ? 'text-[#B23A3A] dark:text-[#F49B9B] font-semibold'
-                                    : 'text-[#2A2420] dark:text-[#EFEAE0]'
-                                }`}
-                              >
-                                {u.oct === "'" && (
-                                  <span
-                                    aria-hidden="true"
-                                    className="absolute -top-[5px] left-1/2 -translate-x-1/2 w-[3.5px] h-[3.5px] rounded-full bg-current"
-                                  />
-                                )}
-                                <span>{u.n}</span>
-                                {u.oct === '.' && (
-                                  <span
-                                    aria-hidden="true"
-                                    className="absolute -bottom-[2px] left-1/2 -translate-x-1/2 w-[3.5px] h-[3.5px] rounded-full bg-current"
-                                  />
-                                )}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      ))}
+                      {runs.map((run, ri) => {
+                        const displayTokens = buildCellDisplayTokens(run, sahityaScript);
+                        const isIndic = isIndicSwaraScript(sahityaScript);
+                        return (
+                          <div
+                            key={ri}
+                            style={underlineDecoration(run[0].u)}
+                            className="flex items-center pb-[3px]"
+                          >
+                            {displayTokens.map((tok, ti) => {
+                              const u = tok.primary;
+                              const width = tok.items.reduce(
+                                (sum, item) => sum + Math.max(18, (DUR[item.u] ?? 1) * aksharaPx),
+                                0,
+                              );
+                              const isUnresolved = u.n.trim() === '?';
+                              return (
+                                <span
+                                  key={ti}
+                                  style={{ width: `${width}px` }}
+                                  className={`relative inline-flex items-center justify-center text-[13px] leading-5 whitespace-nowrap ${getSwaraFontClass(
+                                    sahityaScript,
+                                  )} ${
+                                    isUnresolved
+                                      ? 'text-[#B23A3A] dark:text-[#F49B9B] font-semibold'
+                                      : 'text-[#2A2420] dark:text-[#EFEAE0]'
+                                  }`}
+                                >
+                                  {u.oct === "'" && (
+                                    <span
+                                      aria-hidden="true"
+                                      className={`absolute ${
+                                        isIndic ? '-top-[6px]' : '-top-[5px]'
+                                      } left-1/2 -translate-x-1/2 w-[3.5px] h-[3.5px] rounded-full bg-current`}
+                                    />
+                                  )}
+                                  <span>{tok.text}</span>
+                                  {u.oct === '.' && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute -bottom-[2px] left-1/2 -translate-x-1/2 w-[3.5px] h-[3.5px] rounded-full bg-current"
+                                    />
+                                  )}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
                     </div>
 
                     {/* Sahitya row locked to identical duration widths & matched font size */}
                     <div className="flex items-start mt-1 min-h-[20px]">
-                      {cell.map((u, ui) => {
-                        const width = Math.max(18, (DUR[u.u] ?? 1) * aksharaPx);
+                      {buildCellDisplayTokens(cell, sahityaScript).map((tok, ti) => {
+                        const u = tok.primary;
+                        const width = tok.items.reduce(
+                          (sum, item) => sum + Math.max(18, (DUR[item.u] ?? 1) * aksharaPx),
+                          0,
+                        );
                         return (
                           <span
-                            key={ui}
+                            key={ti}
                             style={{ width: `${width}px` }}
                             className={`inline-block text-center text-[13px] leading-5 text-[#4A4138] dark:text-[#C6BCAE] whitespace-nowrap ${getSahityaFontClass(
                               sahityaScript,

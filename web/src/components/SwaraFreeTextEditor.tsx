@@ -21,7 +21,6 @@ import { deepClone, isOutOfRaga } from '../utils/scoreMath';
 import {
   adjustUnderlinesInRange,
   formatNum,
-  isAcceptedFreeTextChar,
   resolveInheritedUnderline,
   setOctaveInRange,
   setUnderlineInRange,
@@ -41,6 +40,13 @@ import {
   parseSahityaFromScript,
   type SahityaScript,
 } from '../utils/transliteration';
+import {
+  buildDisplaySwaraTokens,
+  formatSwaraGlyph,
+  getSwaraFontClass,
+  isIndicSwaraScript,
+  parseSwaraInputStream,
+} from '../utils/swaraScript';
 
 interface SwaraFreeTextEditorProps {
   blockIndex: number;
@@ -133,6 +139,66 @@ export function SwaraFreeTextEditor({
     [units, pattern, isBridge, cyclesPerLine],
   );
 
+  // Determine whether a (swara, comma) pair inside a cell may merge into a single Indic long vowel.
+  // Never merge across a cell-boundary straddle or across a caret/selection split landing mid-pair.
+  const canMergeVisualPair = (first: SnappedUnit, second: SnappedUnit): boolean => {
+    if (first.straddlesBoundary || second.straddlesBoundary) return false;
+    if (swaraFocused && !hasSelection && clampedFocus === second.flatIndex) return false;
+    if (hasSelection && (selStart === second.flatIndex || selEnd === second.flatIndex)) return false;
+    return true;
+  };
+
+  // Visual token boundaries (for crisp Arrow/Shift+Arrow navigation & Ctrl+U over merged long vowels)
+  // and visible primary syllable indices (so Space/Tab/Arrow skips hidden merged comma slots).
+  const { tokenBoundaries, visibleSylIndices } = useMemo(() => {
+    const boundaries: number[] = [0];
+    const sylIdxs: number[] = [];
+    for (const cell of snap.cells) {
+      const tokens = buildDisplaySwaraTokens(
+        cell.units,
+        (su) => su.unit,
+        sahityaScript,
+        (a, b) => !a.straddlesBoundary && !b.straddlesBoundary,
+      );
+      for (const tok of tokens) {
+        sylIdxs.push(tok.primary.flatIndex);
+        const endPos = tok.items[tok.items.length - 1].flatIndex + 1;
+        boundaries.push(endPos);
+      }
+    }
+    if (boundaries[boundaries.length - 1] !== units.length) {
+      boundaries.push(units.length);
+    }
+    return { tokenBoundaries: boundaries, visibleSylIndices: sylIdxs };
+  }, [snap.cells, sahityaScript, units.length]);
+
+  function stepBoundary(pos: number, dir: -1 | 1): number {
+    if (dir < 0) {
+      for (let i = tokenBoundaries.length - 1; i >= 0; i--) {
+        if (tokenBoundaries[i] < pos) return tokenBoundaries[i];
+      }
+      return 0;
+    }
+    for (let i = 0; i < tokenBoundaries.length; i++) {
+      if (tokenBoundaries[i] > pos) return tokenBoundaries[i];
+    }
+    return units.length;
+  }
+
+  function stepVisibleSyl(fromIndex: number, dir: -1 | 1): number {
+    if (visibleSylIndices.length === 0) return fromIndex;
+    if (dir > 0) {
+      for (const idx of visibleSylIndices) {
+        if (idx > fromIndex) return idx;
+      }
+      return visibleSylIndices[visibleSylIndices.length - 1];
+    }
+    for (let i = visibleSylIndices.length - 1; i >= 0; i--) {
+      if (visibleSylIndices[i] < fromIndex) return visibleSylIndices[i];
+    }
+    return visibleSylIndices[0];
+  }
+
   useEffect(() => {
     const onMouseUp = () => {
       draggingRef.current = false;
@@ -174,11 +240,15 @@ export function SwaraFreeTextEditor({
     }
   }
 
-  /** Target range for formatting actions: active selection, or the note immediately before caret */
+  /** Target range for formatting actions: active selection, or the visual token immediately before caret */
   function getFormatRange(): [number, number] | null {
     if (hasSelection) return [selStart, selEnd];
-    if (clampedFocus > 0) return [clampedFocus - 1, clampedFocus];
-    if (units.length > 0) return [0, 1];
+    if (clampedFocus > 0) {
+      return [stepBoundary(clampedFocus, -1), clampedFocus];
+    }
+    if (units.length > 0) {
+      return [0, stepBoundary(0, 1)];
+    }
     return null;
   }
 
@@ -225,12 +295,7 @@ export function SwaraFreeTextEditor({
   }
 
   function insertTextAtCaret(raw: string) {
-    const acceptedChars: string[] = [];
-    for (const ch of raw) {
-      if (isAcceptedFreeTextChar(ch)) {
-        acceptedChars.push(ch === ',' ? ',' : ch.toUpperCase());
-      }
-    }
+    const acceptedChars = parseSwaraInputStream(raw);
     if (acceptedChars.length === 0) return;
 
     const inheritedU = resolveInheritedUnderline(units, selStart, selEnd, deletedUnderline);
@@ -332,7 +397,7 @@ export function SwaraFreeTextEditor({
         if (!e.shiftKey && hasSelection) {
           setCaret(selStart);
         } else {
-          setCaret(clampedFocus - 1, e.shiftKey);
+          setCaret(stepBoundary(clampedFocus, -1), e.shiftKey);
         }
         return;
       case 'ArrowRight':
@@ -340,7 +405,7 @@ export function SwaraFreeTextEditor({
         if (!e.shiftKey && hasSelection) {
           setCaret(selEnd);
         } else {
-          setCaret(clampedFocus + 1, e.shiftKey);
+          setCaret(stepBoundary(clampedFocus, 1), e.shiftKey);
         }
         return;
       case 'Home':
@@ -397,11 +462,11 @@ export function SwaraFreeTextEditor({
         break;
     }
 
-    if (e.key.length === 1) {
+    if (e.key.length >= 1 && !e.key.startsWith('F') && parseSwaraInputStream(e.key).length > 0) {
       e.preventDefault();
-      if (isAcceptedFreeTextChar(e.key)) {
-        insertTextAtCaret(e.key);
-      }
+      insertTextAtCaret(e.key);
+    } else if (e.key.length === 1) {
+      e.preventDefault();
     }
   }
 
@@ -422,10 +487,10 @@ export function SwaraFreeTextEditor({
 
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-    // Space or hyphen advances to the next slot (MuseScore-style lyric flow)
+    // Space or hyphen advances to the next visible slot (MuseScore-style lyric flow)
     if (e.key === ' ' || e.key === '-') {
       e.preventDefault();
-      focusSylSlot(flatIndex + 1);
+      focusSylSlot(stepVisibleSyl(flatIndex, 1));
       return;
     }
 
@@ -438,7 +503,7 @@ export function SwaraFreeTextEditor({
 
     if (e.key === 'Tab') {
       e.preventDefault();
-      focusSylSlot(flatIndex + (e.shiftKey ? -1 : 1));
+      focusSylSlot(stepVisibleSyl(flatIndex, e.shiftKey ? -1 : 1));
       return;
     }
 
@@ -449,17 +514,17 @@ export function SwaraFreeTextEditor({
       input.selectionEnd === input.value.length
     ) {
       e.preventDefault();
-      focusSylSlot(flatIndex + 1);
+      focusSylSlot(stepVisibleSyl(flatIndex, 1));
       return;
     }
     if (e.key === 'ArrowLeft' && input.selectionStart === 0 && input.selectionEnd === 0) {
       e.preventDefault();
-      focusSylSlot(flatIndex - 1);
+      focusSylSlot(stepVisibleSyl(flatIndex, -1));
       return;
     }
     if (e.key === 'Backspace' && input.value === '' && flatIndex > 0) {
       e.preventDefault();
-      focusSylSlot(flatIndex - 1);
+      focusSylSlot(stepVisibleSyl(flatIndex, -1));
     }
   }
 
@@ -472,11 +537,12 @@ export function SwaraFreeTextEditor({
 
   function tokenIndexFromPointer(
     e: React.MouseEvent<HTMLSpanElement>,
-    flatIndex: number,
+    startIndex: number,
+    endIndex: number,
   ): number {
     const rect = e.currentTarget.getBoundingClientRect();
     const isRightHalf = e.clientX - rect.left >= rect.width / 2;
-    return isRightHalf ? flatIndex + 1 : flatIndex;
+    return isRightHalf ? endIndex : startIndex;
   }
 
   function renderCaret(index: number) {
@@ -491,6 +557,13 @@ export function SwaraFreeTextEditor({
 
   function renderSwaraRun(run: SnappedUnit[], runIdx: number) {
     const uLevel = run[0].unit.u;
+    const isIndic = isIndicSwaraScript(sahityaScript);
+    const displayTokens = buildDisplaySwaraTokens(
+      run,
+      (su) => su.unit,
+      sahityaScript,
+      canMergeVisualPair,
+    );
 
     return (
       <div
@@ -498,14 +571,19 @@ export function SwaraFreeTextEditor({
         style={underlineStyle(uLevel)}
         className="inline-flex items-center pb-[3px]"
       >
-        {run.map((su) => {
-          const { unit, flatIndex, straddlesBoundary } = su;
+        {displayTokens.map((tok) => {
+          const su = tok.primary;
+          const { unit, flatIndex } = su;
+          const endIndex = tok.items[tok.items.length - 1].flatIndex + 1;
+          const straddlesBoundary = tok.items.some((item) => item.straddlesBoundary);
           const isSelected =
-            !isPlacing && hasSelection && flatIndex >= selStart && flatIndex < selEnd;
-          const isSylActive = activeSylIndex === flatIndex;
-          const isDropTarget = dragSylOver === flatIndex;
+            !isPlacing && hasSelection && flatIndex < selEnd && endIndex > selStart;
+          const isSylActive =
+            activeSylIndex !== null && activeSylIndex >= flatIndex && activeSylIndex < endIndex;
+          const isDropTarget =
+            dragSylOver !== null && dragSylOver >= flatIndex && dragSylOver < endIndex;
           const outOfScale = isOutOfRaga(unit, allowedSwaras);
-          const width = slotWidthPx(unit.u);
+          const width = tok.items.reduce((sum, item) => sum + slotWidthPx(item.unit.u), 0);
 
           return (
             <React.Fragment key={flatIndex}>
@@ -521,7 +599,7 @@ export function SwaraFreeTextEditor({
                   setActiveSylIndex(null);
                   setDeletedUnderline(null);
                   containerRef.current?.focus();
-                  const pos = tokenIndexFromPointer(e, flatIndex);
+                  const pos = tokenIndexFromPointer(e, flatIndex, endIndex);
                   draggingRef.current = true;
                   if (e.shiftKey) {
                     setFocusPos(pos);
@@ -532,26 +610,30 @@ export function SwaraFreeTextEditor({
                 }}
                 onMouseEnter={(e) => {
                   if (!draggingRef.current || isPlacing) return;
-                  const pos = tokenIndexFromPointer(e, flatIndex);
+                  const pos = tokenIndexFromPointer(e, flatIndex, endIndex);
                   setFocusPos(pos);
                 }}
                 onDoubleClick={(e) => {
                   if (isPlacing) return;
                   e.stopPropagation();
                   setAnchor(flatIndex);
-                  setFocusPos(flatIndex + 1);
+                  setFocusPos(endIndex);
                 }}
                 style={{ width: `${width}px` }}
                 title={
                   isPlacing
-                    ? `Click to place "${displayPendingSyllable}" under ${unit.n}`
+                    ? `Click to place "${displayPendingSyllable}" under ${tok.text}`
                     : straddlesBoundary
                       ? 'This note straddles a tāla cell boundary — adjust speed or add a comma/note'
                       : outOfScale
-                        ? `Swara "${unit.n}" is outside the rāga's ārōhaṇa/avarōhaṇa`
-                        : undefined
+                        ? `Swara "${tok.text}" is outside the rāga's ārōhaṇa/avarōhaṇa`
+                        : tok.isLongVowel
+                          ? `${tok.text} = ${unit.n} , (2× beat at same speed · Backspace shortens to ${formatSwaraGlyph(unit.n, sahityaScript)})`
+                          : undefined
                 }
-                className={`relative inline-flex items-center justify-center font-mono text-sm leading-6 select-none transition-colors ${
+                className={`relative inline-flex items-center justify-center text-sm leading-6 select-none transition-colors ${getSwaraFontClass(
+                  sahityaScript,
+                )} ${
                   isPlacing
                     ? 'cursor-pointer hover:bg-[#A9762F]/20 hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] rounded-xs'
                     : 'cursor-text'
@@ -572,10 +654,12 @@ export function SwaraFreeTextEditor({
                 {unit.oct === "'" && (
                   <span
                     aria-hidden="true"
-                    className="absolute -top-[4px] left-1/2 -translate-x-1/2 w-[3.5px] h-[3.5px] rounded-full bg-current"
+                    className={`absolute ${
+                      isIndic ? '-top-[5px]' : '-top-[4px]'
+                    } left-1/2 -translate-x-1/2 w-[3.5px] h-[3.5px] rounded-full bg-current`}
                   />
                 )}
-                <span>{unit.n}</span>
+                <span>{tok.text}</span>
                 {unit.oct === '.' && (
                   <span
                     aria-hidden="true"
@@ -591,11 +675,19 @@ export function SwaraFreeTextEditor({
   }
 
   function renderSahityaRow(items: SnappedUnit[]) {
+    const displayTokens = buildDisplaySwaraTokens(
+      items,
+      (su) => su.unit,
+      sahityaScript,
+      canMergeVisualPair,
+    );
+
     return (
       <div className="flex items-center mt-1.5 min-h-[22px]">
-        {items.map((su) => {
+        {displayTokens.map((tok) => {
+          const su = tok.primary;
           const { unit, flatIndex } = su;
-          const width = slotWidthPx(unit.u);
+          const width = tok.items.reduce((sum, item) => sum + slotWidthPx(item.unit.u), 0);
           const hasSyl = unit.syl.trim().length > 0;
           const isDropTarget = dragSylOver === flatIndex;
           const isActive = activeSylIndex === flatIndex;
@@ -677,7 +769,7 @@ export function SwaraFreeTextEditor({
                   )
                 }
                 placeholder="·"
-                aria-label={`Syllable under ${unit.n}`}
+                aria-label={`Syllable under ${tok.text}`}
                 className={`w-full text-center text-sm leading-5 bg-transparent outline-none px-0.5 rounded-xs transition-colors ${getSahityaFontClass(
                   sahityaScript,
                 )} ${

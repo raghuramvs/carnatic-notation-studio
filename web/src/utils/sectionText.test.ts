@@ -57,6 +57,13 @@ describe('sectionText — copy entire sections in any script mode', () => {
     const textKn = formatNotationSectionAsText(blocks, 0, layout, 'kn');
     expect(textKn).toContain('ದಾ');
     expect(textKn).toContain('ಶಿ');
+    // Swaras also render in Kannada with same-speed (swara, ',') contracted to long vowels (e.g. S', -> ಸಾ', M, -> ಮಾ)
+    expect(textKn).toContain("ಸಾ'");
+
+    const textDeva = formatNotationSectionAsText(blocks, 0, layout, 'deva');
+    expect(textDeva).toContain('दा');
+    expect(textDeva).toContain('शि');
+    expect(textDeva).toContain("सा'");
   });
 });
 

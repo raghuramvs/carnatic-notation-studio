@@ -47,7 +47,7 @@ export function FullScoreView({
       <div className="no-print flex flex-wrap items-center justify-between gap-2 bg-[#FBF7EC] dark:bg-[#191714] border border-[#E4D9C2] dark:border-[#342F29] rounded-lg px-4 py-2.5">
         <div className="flex items-center gap-2">
           <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8A7A5C] dark:text-[#9E9281]">
-            Sāhitya script:
+            Notation script:
           </span>
           <div className="flex items-center rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] p-0.5 text-[11px]">
             {SAHITYA_SCRIPT_OPTIONS.map((opt) => (
@@ -186,8 +186,21 @@ export function FullScoreView({
         <p className="text-xs text-[#4A4138] dark:text-[#C6BCAE] py-3 leading-relaxed">
           <strong className="font-semibold text-[#1E1A16] dark:text-[#EFEAE0]">Key.</strong> Dot below a swara = mandra
           sthāyi; dot above = tāra sthāyi. One underline = half beat; two underlines = quarter beat;
-          unmarked = one beat. A long vowel in the source is written as the letter followed by its
-          comma (<em>mā</em> = M ,). {score.grid_note || ''}
+          unmarked = one beat.{' '}
+          {sahityaScript === 'kn' ? (
+            <>
+              A long vowel on a swara extends it by one beat at the same speed (<strong>ಮಾ</strong> = M ,).
+            </>
+          ) : sahityaScript === 'deva' ? (
+            <>
+              A long vowel on a swara extends it by one beat at the same speed (<strong>मा</strong> = M ,).
+            </>
+          ) : (
+            <>
+              A long vowel in the source is written as the letter followed by its comma (<em>mā</em> = M ,).
+            </>
+          )}{' '}
+          {score.grid_note || ''}
         </p>
 
         {/* Notation body */}
