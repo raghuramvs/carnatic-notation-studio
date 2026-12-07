@@ -7,6 +7,7 @@ import { computeTalaLayout } from '../utils/talaLayout';
 import { formatAllSahityaAsText, formatSahityaSectionAsText } from '../utils/sectionText';
 import {
   formatSahityaForScript,
+  getSahityaFontClass,
   parseSahityaFromScript,
   type SahityaScript,
 } from '../utils/transliteration';
@@ -364,9 +365,9 @@ export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: Metada
                               ? 'देवनागरी साहित्य दर्ज करें (उदा. सदाशिव निन्ने)…'
                               : 'Sāhitya line…'
                       }
-                      className={`flex-1 text-sm text-[#2A2420] dark:text-[#EFEAE0] bg-transparent border-b border-[#E4D9C2] dark:border-[#342F29] focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none py-0.5 placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${
-                        sahityaScript === 'hk' ? 'font-mono text-xs' : 'font-serif not-italic'
-                      }`}
+                      className={`flex-1 text-sm text-[#2A2420] dark:text-[#EFEAE0] bg-transparent border-b border-[#E4D9C2] dark:border-[#342F29] focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none py-0.5 placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${getSahityaFontClass(
+                        sahityaScript,
+                      )}`}
                     />
                     <button
                       type="button"

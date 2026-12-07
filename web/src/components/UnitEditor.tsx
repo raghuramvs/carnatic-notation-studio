@@ -12,6 +12,7 @@ import {
 import { displayNoteToken, isOutOfRaga } from '../utils/scoreMath';
 import {
   formatSahityaForScript,
+  getSahityaFontClass,
   parseSahityaFromScript,
   type SahityaScript,
 } from '../utils/transliteration';
@@ -187,7 +188,7 @@ export function UnitEditor({
           }
         }}
         aria-label="Swara"
-        className="w-9 text-center font-mono text-base font-medium bg-transparent border-b border-[#D8CBAE] dark:border-[#453E36] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none text-[#2A2420] dark:text-[#EFEAE0]"
+        className="w-9 text-center font-mono text-sm font-medium bg-transparent border-b border-[#D8CBAE] dark:border-[#453E36] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none text-[#2A2420] dark:text-[#EFEAE0]"
       />
 
       <div className="flex gap-0.5">
@@ -237,13 +238,9 @@ export function UnitEditor({
         }
         placeholder="—"
         aria-label="Sahitya syllable"
-        className={`w-12 text-center text-xs bg-transparent border-b border-[#D8CBAE] dark:border-[#453E36] focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none text-[#5B5044] dark:text-[#C6BCAE] placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${
-          sahityaScript === 'hk'
-            ? 'font-mono text-[11px]'
-            : sahityaScript === 'iso'
-              ? 'italic font-serif'
-              : 'not-italic font-serif'
-        }`}
+        className={`w-12 text-center text-sm bg-transparent border-b border-[#D8CBAE] dark:border-[#453E36] focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none text-[#4A4138] dark:text-[#C6BCAE] placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${getSahityaFontClass(
+          sahityaScript,
+        )}`}
       />
     </div>
   );

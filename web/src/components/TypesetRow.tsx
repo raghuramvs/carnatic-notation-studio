@@ -6,7 +6,11 @@ import {
   getVisualRowSlicesForCells,
   isCycleBoundaryBefore,
 } from '../utils/talaLayout';
-import { formatSahityaForScript, type SahityaScript } from '../utils/transliteration';
+import {
+  formatSahityaForScript,
+  getSahityaFontClass,
+  type SahityaScript,
+} from '../utils/transliteration';
 
 interface TypesetRowProps {
   cells: ScoreCell[];
@@ -136,13 +140,13 @@ export function TypesetRow({
                           className="flex items-center pb-[3px]"
                         >
                           {run.map((u, ui) => {
-                            const width = Math.max(14, (DUR[u.u] ?? 1) * aksharaPx);
+                            const width = Math.max(18, (DUR[u.u] ?? 1) * aksharaPx);
                             const isUnresolved = u.n.trim() === '?';
                             return (
                               <span
                                 key={ui}
                                 style={{ width: `${width}px` }}
-                                className={`relative inline-flex items-center justify-center font-mono text-sm leading-5 ${
+                                className={`relative inline-flex items-center justify-center font-mono text-[13px] leading-5 whitespace-nowrap ${
                                   isUnresolved
                                     ? 'text-[#B23A3A] dark:text-[#F49B9B] font-semibold'
                                     : 'text-[#2A2420] dark:text-[#EFEAE0]'
@@ -168,21 +172,17 @@ export function TypesetRow({
                       ))}
                     </div>
 
-                    {/* Sahitya row locked to identical duration widths */}
-                    <div className="flex items-start mt-1 min-h-[18px]">
+                    {/* Sahitya row locked to identical duration widths & matched font size */}
+                    <div className="flex items-start mt-1 min-h-[20px]">
                       {cell.map((u, ui) => {
-                        const width = Math.max(14, (DUR[u.u] ?? 1) * aksharaPx);
+                        const width = Math.max(18, (DUR[u.u] ?? 1) * aksharaPx);
                         return (
                           <span
                             key={ui}
                             style={{ width: `${width}px` }}
-                            className={`inline-block text-center text-xs text-[#5B5044] dark:text-[#C6BCAE] leading-4 px-0.5 ${
-                              sahityaScript === 'hk'
-                                ? 'font-mono text-[11px]'
-                                : sahityaScript === 'iso'
-                                  ? 'italic font-serif'
-                                  : 'not-italic font-serif'
-                            }`}
+                            className={`inline-block text-center text-[13px] leading-5 text-[#4A4138] dark:text-[#C6BCAE] whitespace-nowrap ${getSahityaFontClass(
+                              sahityaScript,
+                            )}`}
                           >
                             {u.syl ? formatSahityaForScript(u.syl, sahityaScript) : '\u00A0'}
                           </span>

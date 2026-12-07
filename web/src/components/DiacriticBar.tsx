@@ -118,7 +118,7 @@ export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: Diacritic
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => insertChar(ch)}
-                className="w-6 h-6 rounded text-xs font-serif bg-white dark:bg-[#25221D] border border-[#E4D9C2] dark:border-[#38332C] text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:bg-[#1F4B4C] dark:hover:bg-[#276466] hover:text-white transition-colors flex items-center justify-center cursor-pointer"
+                className="w-6 h-6 rounded text-xs font-sans bg-white dark:bg-[#25221D] border border-[#E4D9C2] dark:border-[#38332C] text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:bg-[#1F4B4C] dark:hover:bg-[#276466] hover:text-white transition-colors flex items-center justify-center cursor-pointer"
                 title={`Insert ${ch} into active field`}
               >
                 {ch}
@@ -143,7 +143,7 @@ export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: Diacritic
                   {hk}
                 </span>
                 <span className="text-[9px] text-[#A09175]">=</span>
-                <span className="font-serif">{iso}</span>
+                <span className="font-sans">{iso}</span>
               </button>
             ))}
           </div>

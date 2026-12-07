@@ -11,6 +11,7 @@ import {
 } from '../utils/sectionText';
 import {
   formatSahityaForScript,
+  getSahityaFontClass,
   SAHITYA_SCRIPT_OPTIONS,
   type SahityaScript,
 } from '../utils/transliteration';
@@ -146,7 +147,7 @@ export function FullScoreView({
                 <div key={i} className="group flex items-baseline justify-between gap-2">
                   <div>
                     <span className="italic font-semibold mr-3">{sec.section}</span>
-                    <span className={sahityaScript === 'hk' ? 'font-mono text-xs' : ''}>
+                    <span className={`text-[13px] ${getSahityaFontClass(sahityaScript)}`}>
                       {sec.lines
                         .filter(Boolean)
                         .map((l) => formatSahityaForScript(l, sahityaScript))
@@ -247,7 +248,7 @@ export function FullScoreView({
                       sahityaScript={sahityaScript}
                       closeBar={block.close_bar}
                       trailingNote={block.trailing_note}
-                      aksharaPx={32}
+                      aksharaPx={34}
                       variant="sheet"
                     />
                   </div>

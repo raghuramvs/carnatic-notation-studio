@@ -37,6 +37,7 @@ import {
 import { isCycleBoundaryBefore } from '../utils/talaLayout';
 import {
   formatSahityaForScript,
+  getSahityaFontClass,
   parseSahityaFromScript,
   type SahityaScript,
 } from '../utils/transliteration';
@@ -84,7 +85,7 @@ function underlineStyle(u: UnderlineLevel): React.CSSProperties {
 }
 
 const AKSHARA_PX = 38;
-const MIN_SLOT_PX = 26;
+const MIN_SLOT_PX = 28;
 
 function slotWidthPx(u: UnderlineLevel): number {
   return Math.max(MIN_SLOT_PX, Math.round((DUR[u] ?? 1) * AKSHARA_PX));
@@ -677,13 +678,9 @@ export function SwaraFreeTextEditor({
                 }
                 placeholder="·"
                 aria-label={`Syllable under ${unit.n}`}
-                className={`w-full text-center text-xs leading-5 bg-transparent outline-none px-0.5 rounded-xs transition-colors ${
-                  sahityaScript === 'hk'
-                    ? 'font-mono not-italic text-[11px]'
-                    : sahityaScript === 'iso'
-                      ? 'italic font-serif'
-                      : 'not-italic font-serif'
-                } ${
+                className={`w-full text-center text-sm leading-5 bg-transparent outline-none px-0.5 rounded-xs transition-colors ${getSahityaFontClass(
+                  sahityaScript,
+                )} ${
                   isPlacing ? 'cursor-pointer pointer-events-none' : ''
                 } ${
                   isActive

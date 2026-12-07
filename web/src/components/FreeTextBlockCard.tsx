@@ -24,6 +24,7 @@ import {
 } from '../utils/sahityaAlign';
 import {
   formatSahityaForScript,
+  getSahityaFontClass,
   parseSahityaFromScript,
   type SahityaScript,
 } from '../utils/transliteration';
@@ -348,21 +349,13 @@ export function FreeTextBlockCard({
                           setLyricDraft(hl.text);
                           setPlaceIdx(0);
                         }}
-                        className="text-[11px] font-serif italic px-2 py-0.5 rounded-full bg-white dark:bg-[#25221D] border border-[#D8CBAE] dark:border-[#453E36] text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#A9762F] dark:hover:border-[#D9A24E] hover:text-[#7A5016] dark:hover:text-[#F0BE66] cursor-pointer"
+                        className="text-xs px-2 py-0.5 rounded-full bg-white dark:bg-[#25221D] border border-[#D8CBAE] dark:border-[#453E36] text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#A9762F] dark:hover:border-[#D9A24E] hover:text-[#7A5016] dark:hover:text-[#F0BE66] cursor-pointer"
                         title={`Load "${formatSahityaForScript(hl.text, sahityaScript)}" and start Tap-to-Place`}
                       >
-                        <span className="not-italic font-sans text-[9px] uppercase text-[#8A7A5C] dark:text-[#9E9281] mr-1">
+                        <span className="font-sans text-[9px] uppercase text-[#8A7A5C] dark:text-[#9E9281] mr-1">
                           {hl.label}:
                         </span>
-                        <span
-                          className={
-                            sahityaScript === 'hk'
-                              ? 'font-mono not-italic'
-                              : sahityaScript === 'iso'
-                                ? ''
-                                : 'not-italic'
-                          }
-                        >
+                        <span className={getSahityaFontClass(sahityaScript)}>
                           {formatSahityaForScript(hl.text, sahityaScript)}
                         </span>
                       </button>
@@ -386,13 +379,9 @@ export function FreeTextBlockCard({
                             ? 'देवनागरी साहित्य दर्ज करें या पेस्ट करें (उदा. सदाशिव निन्ने)…'
                             : 'Type or paste lyrics (e.g. sadāśiva ninnē or sa-dā-śi-va)…'
                     }
-                    className={`flex-1 min-w-[200px] px-2.5 py-1.5 text-sm bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#D8CBAE] dark:border-[#453E36] rounded-md focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${
-                      sahityaScript === 'hk'
-                        ? 'font-mono text-xs'
-                        : sahityaScript === 'iso'
-                          ? 'italic font-serif'
-                          : 'not-italic font-serif'
-                    }`}
+                    className={`flex-1 min-w-[200px] px-2.5 py-1.5 text-sm bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#D8CBAE] dark:border-[#453E36] rounded-md focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${getSahityaFontClass(
+                      sahityaScript,
+                    )}`}
                   />
 
                   <button
@@ -435,13 +424,9 @@ export function FreeTextBlockCard({
                           type="button"
                           onClick={() => setPlaceIdx(si)}
                           title="Click to select this syllable for Tap-to-Place"
-                          className={`px-2 py-0.5 rounded-md text-xs border transition-colors cursor-pointer ${
-                            sahityaScript === 'hk'
-                              ? 'font-mono'
-                              : sahityaScript === 'iso'
-                                ? 'italic font-serif'
-                                : 'not-italic font-serif'
-                          } ${
+                          className={`px-2 py-0.5 rounded-md text-xs border transition-colors cursor-pointer ${getSahityaFontClass(
+                            sahityaScript,
+                          )} ${
                             isCurrent
                               ? 'bg-[#A9762F] text-white border-[#A9762F] font-semibold shadow-xs'
                               : isPlaced
