@@ -1,0 +1,75 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-serif: "Crimson Pro", Georgia, Cambria, "Times New Roman", serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --swara-rule: #2a2420;
+  color-scheme: light;
+}
+
+html.dark {
+  --swara-rule: #efeae0;
+  color-scheme: dark;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #faf5ea;
+    color: #2a2420;
+  }
+
+  html.dark body {
+    background-color: #141311;
+    color: #efeae0;
+  }
+}
+
+/* Clean publication print stylesheet for Full-Score View (always crisp light paper) */
+@media print {
+  @page {
+    size: letter portrait;
+    margin: 0.7in;
+  }
+
+  :root,
+  html.dark {
+    --swara-rule: #000000 !important;
+    color-scheme: light !important;
+  }
+
+  body,
+  html.dark body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .print-sheet * {
+    color: #000000 !important;
+    border-color: #d0c8b8 !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

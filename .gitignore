@@ -1,0 +1,11 @@
+# Node / Vite
+node_modules/
+dist/
+web/dist/
+web/.env.local
+web/.env.*.local
+*.tsbuildinfo
+
+# OS / Editor
+.DS_Store
+Thumbs.db

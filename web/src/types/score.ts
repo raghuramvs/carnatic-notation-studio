@@ -1,0 +1,86 @@
+/**
+ * Canonical TypeScript types for `score.json`.
+ *
+ * Kept 100% round-trip compatible with
+ * `.agents/skills/carnatic-notation-digitizer/scripts/render_notation.py`.
+ */
+
+export type UnderlineLevel = 0 | 1 | 2 | 3;
+export type OctaveMark = '' | '.' | "'";
+
+export interface ScoreUnit {
+  /** Swara letter ("S".."N"), kārve comma (","), rest ("$\\times$"), or "?" */
+  n: string;
+  /** Speed underline level: 0 = 1 akshara, 1 = 1/2, 2 = 1/4, 3 = 1/8 */
+  u: UnderlineLevel;
+  /** Sthāyi dot: "" = madhya, "." = mandra (below), "'" = tāra (above) */
+  oct: OctaveMark;
+  /** Sāhitya syllable aligned beneath this note, or "" */
+  syl: string;
+}
+
+export type ScoreCell = ScoreUnit[];
+
+export interface ScoreBlock {
+  /** Optional section header (e.g. "Pallavi", "Anupallavi", "Caraṇa") */
+  section?: string;
+  /** Optional italic line label printed above the sangati */
+  label?: string;
+  /** Sangati number (e.g. "1", "2") or null/empty for unnumbered lines */
+  number?: string | null;
+  /**
+   * Default true. Set false for eduppu bridge lines (omits the closing `||`
+   * so the fragment trails into silence rather than closing on a tāla boundary).
+   */
+  close_bar?: boolean;
+  /** Optional performance direction printed on the sahitya row (e.g. "return to Pallavi") */
+  trailing_note?: string;
+  /** Optional plain-text sahitya line edited in Free Text Mode (ignored by render_notation.py) */
+  sahitya_text?: string;
+  /** Pipe-delimited cells across the āvarta */
+  cells: ScoreCell[];
+}
+
+export interface SahityaSection {
+  section: string;
+  lines: string[];
+}
+
+export interface CarnaticScore {
+  title: string;
+  raga: string;
+  raga_note?: string;
+  tala: string;
+  arohana: string;
+  avarohana: string;
+  /** Expected akshara count per cell position (array for arbitrary divisions, or scalar) */
+  cell_aksharas?: number[] | number;
+  /** Legacy uniform scalar fallback recognized by render_notation.py */
+  aksharas_per_cell?: number;
+  grid_note?: string;
+  sahitya?: SahityaSection[];
+  blocks: ScoreBlock[];
+  notes?: string[];
+}
+
+export const DUR: Record<UnderlineLevel, number> = {
+  0: 1,
+  1: 0.5,
+  2: 0.25,
+  3: 0.125,
+};
+
+export const OCT_LABEL: Record<OctaveMark, string> = {
+  '': 'madhya',
+  '.': 'mandra',
+  "'": 'tāra',
+};
+
+export const OCT_ORDER: OctaveMark[] = ['.', '', "'"];
+export const UL_ORDER: UnderlineLevel[] = [0, 1, 2, 3];
+
+/** Token written to score.json for an empty beat / rest marker (matches render_notation.py) */
+export const REST_TOKEN = '$\\times$';
+
+/** Base seven Carnatic swara letters */
+export const VALID_SWARAS = new Set(['S', 'R', 'G', 'M', 'P', 'D', 'N']);

@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import { SAMPLE_SCORE } from '../data/sampleScore';
+import type { ScoreUnit } from '../types/score';
+import {
+  adjustUnderlinesInRange,
+  applySahityaTextToCells,
+  expandRestsInCell,
+  flattenBlockForFreeText,
+  resolveInheritedUnderline,
+  setOctaveInRange,
+  snapUnitsToGrid,
+} from './freeTextGrid';
+
+function makeUnits(str: string, u: 0 | 1 | 2 | 3 = 0): ScoreUnit[] {
+  return str
+    .replace(/\s+/g, '')
+    .split('')
+    .map((n) => ({ n: n.toUpperCase(), u, oct: '', syl: '' }));
+}
+
+describe('freeTextGrid — rest expansion', () => {
+  it('replaces rest x with commas matching empty space in the cell', () => {
+    // 2-akshara cell with single $\times$ -> 2 plain commas
+    const c0 = expandRestsInCell([{ n: '$\\times$', u: 0, oct: '', syl: '' }], 2);
+    expect(c0.map((u) => [u.n, u.u])).toEqual([
+      [',', 0],
+      [',', 0],
+    ]);
+
+    // 2-akshara cell with $\times$ + half-beat S' + half-beat , -> 1 plain comma + S' ,
+    const c2 = expandRestsInCell(
+      [
+        { n: '$\\times$', u: 0, oct: '', syl: '' },
+        { n: 'S', u: 1, oct: "'", syl: 'sa' },
+        { n: ',', u: 1, oct: '', syl: '' },
+      ],
+      2,
+    );
+    expect(c2.map((u) => [u.n, u.u])).toEqual([
+      [',', 0],
+      ['S', 1],
+      [',', 1],
+    ]);
+  });
+
+  it('expands sampleScore block 1 so all 9 cells snap cleanly to [2]*9', () => {
+    const pattern = SAMPLE_SCORE.cell_aksharas as number[];
+    const flat = flattenBlockForFreeText(SAMPLE_SCORE.blocks[0], pattern);
+    const snap = snapUnitsToGrid(flat, pattern);
+
+    expect(snap.canSnapCleanly).toBe(true);
+    expect(snap.cycleConformant).toBe(true);
+    expect(snap.totalDuration).toBe(18);
+    expect(snap.cells.every((c) => c.conformant)).toBe(true);
+    expect(flat.some((u) => u.n.includes('times'))).toBe(false);
+  });
+});
+
+describe('freeTextGrid — snap to grid & conformance', () => {
+  it('snaps uniform and unequal chapu patterns cleanly', () => {
+    const chapu = snapUnitsToGrid(makeUnits('SRGMPDN', 0), [3, 2, 2]);
+    expect(chapu.canSnapCleanly).toBe(true);
+    expect(chapu.cells.map((c) => c.units.map((u) => u.unit.n).join(''))).toEqual([
+      'SRG',
+      'MP',
+      'DN',
+    ]);
+  });
+
+  it('detects boundary-straddling notes and flags nonconformant cells', () => {
+    // Pattern [2, 2]: Cell 0 gets S(1), R(0.5), G(1) -> G straddles boundary 2.0!
+    const units: ScoreUnit[] = [
+      { n: 'S', u: 0, oct: '', syl: '' },
+      { n: 'R', u: 1, oct: '', syl: '' },
+      { n: 'G', u: 0, oct: '', syl: '' },
+      { n: 'M', u: 1, oct: '', syl: '' },
+      { n: 'P', u: 0, oct: '', syl: '' },
+    ];
+    const snap = snapUnitsToGrid(units, [2, 2]);
+    expect(snap.cycleConformant).toBe(true); // total is 4
+    expect(snap.canSnapCleanly).toBe(false); // cannot snap because G straddles 2.0!
+    expect(snap.cells[0].conformant).toBe(false);
+    expect(snap.cells[0].units[2].straddlesBoundary).toBe(true);
+    expect(snap.cells[1].conformant).toBe(false);
+  });
+
+  it('highlights underfilled lines and cycle overflow separately', () => {
+    const short = snapUnitsToGrid(makeUnits('SRG', 0), [2, 2]);
+    expect(short.cycleConformant).toBe(false);
+    expect(short.canSnapCleanly).toBe(false);
+    expect(short.cells[0].conformant).toBe(true);
+    expect(short.cells[1].conformant).toBe(false);
+
+    const over = snapUnitsToGrid(makeUnits('SRGMP', 0), [2, 2]);
+    expect(over.cycleConformant).toBe(false);
+    expect(over.cells[0].conformant).toBe(true);
+    expect(over.cells[1].conformant).toBe(true);
+    expect(over.overflow.length).toBe(1);
+    expect(over.overflow[0].unit.n).toBe('P');
+  });
+
+  it('supports repeated underlining and octave dots on highlighted ranges', () => {
+    let units = makeUnits('S,RG', 0);
+    units = adjustUnderlinesInRange(units, 2, 4, 1);
+    units = adjustUnderlinesInRange(units, 2, 4, 1);
+    expect(units.map((u) => u.u)).toEqual([0, 0, 2, 2]);
+
+    // Octave dot skips commas automatically
+    units = setOctaveInRange(units, 0, 3, "'");
+    expect(units.map((u) => u.oct)).toEqual(["'", '', "'", '']);
+  });
+
+  it('maps plain-text sahitya words onto non-comma swaras', () => {
+    const cells = [[...makeUnits('S,R', 0)], [...makeUnits('GM', 0)]];
+    const applied = applySahityaTextToCells(cells, 'sa rī ga ma');
+    expect(applied[0].map((u) => u.syl)).toEqual(['sa', '', 'rī']);
+    expect(applied[1].map((u) => u.syl)).toEqual(['ga', 'ma']);
+  });
+
+  it('inherits underline level on insert/replace/delete just like Google Docs or Word', () => {
+    // S(0) ,(0) [N(1) D(1) P(1)] M(0)
+    const units: ScoreUnit[] = [
+      { n: 'S', u: 0, oct: '', syl: '' },
+      { n: ',', u: 0, oct: '', syl: '' },
+      { n: 'N', u: 1, oct: '', syl: '' },
+      { n: 'D', u: 1, oct: '', syl: '' },
+      { n: 'P', u: 1, oct: '', syl: '' },
+      { n: 'M', u: 0, oct: '', syl: '' },
+    ];
+
+    // Inside underlined run (between N and D) -> inherits 1
+    expect(resolveInheritedUnderline(units, 3, 3, null)).toBe(1);
+    // At end of underlined run (after P) -> inherits 1
+    expect(resolveInheritedUnderline(units, 5, 5, null)).toBe(1);
+    // Replacing highlighted underlined span [N, D) -> inherits 1
+    expect(resolveInheritedUnderline(units, 2, 4, null)).toBe(1);
+    // After deleting N (caret now at index 2, right after comma u=0) -> remembers deleted u=1
+    const afterDeleteN = [...units.slice(0, 2), ...units.slice(3)];
+    expect(resolveInheritedUnderline(afterDeleteN, 2, 2, 1)).toBe(1);
+    // Empty line with no pending deleted underline -> defaults to 0
+    expect(resolveInheritedUnderline([], 0, 0, null)).toBe(0);
+  });
+});

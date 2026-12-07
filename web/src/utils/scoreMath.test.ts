@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+import { SAMPLE_SCORE } from '../data/sampleScore';
+import { isEmailAllowed, sha256Hex } from './allowlist';
+import { renderScoreToLatex, toLatexAccents } from './latexExport';
+import {
+  auditScore,
+  createNewScore,
+  parseAllowedSwaras,
+  parseScoreJson,
+  scaffoldEduppuBridge,
+} from './scoreMath';
+
+describe('scoreMath & auditScore', () => {
+  it('verifies sample score checksums accurately', () => {
+    const result = auditScore(SAMPLE_SCORE);
+    // Block 1 has 9 cells (first 2 have single $\times$ of dur 1 vs expected 2, plus rest)
+    expect(result.totalCells).toBe(11);
+    expect(result.checkedCells).toBe(11);
+    expect(result.outOfRagaNotes).toBe(0);
+    expect(result.unresolvedMarks).toBe(0);
+  });
+
+  it('scaffolds balanced cells for unequal chapu talas', () => {
+    const chapu = createNewScore({
+      title: 'Test Chāpu',
+      raga: 'Ābhōgi',
+      tala: 'Miśra Chāpu',
+      arohana: "S R2 G2 M1 D2 S'",
+      avarohana: "S' D2 M1 G2 R2 S",
+      cell_aksharas: [3, 2, 2],
+    });
+    const audit = auditScore(chapu);
+    expect(audit.checkedCells).toBe(3);
+    expect(audit.badCells).toBe(0);
+  });
+
+  it('flags out-of-raga swaras while ignoring commas, rests, and ?', () => {
+    const abhogi = createNewScore({
+      title: 'Ābhōgi Test',
+      raga: 'Ābhōgi',
+      tala: 'Ādi',
+      arohana: "S R2 G2 M1 D2 S'",
+      avarohana: "S' D2 M1 G2 R2 S",
+      cell_aksharas: [2],
+    });
+    abhogi.blocks[0].cells = [
+      [
+        { n: 'P', u: 1, oct: '', syl: 'pa' }, // invalid in Ābhōgi
+        { n: 'N', u: 1, oct: '', syl: 'ni' }, // invalid in Ābhōgi
+        { n: ',', u: 1, oct: '', syl: '' },
+        { n: '$\\times$', u: 1, oct: '', syl: '' },
+      ],
+    ];
+    const allowed = parseAllowedSwaras(abhogi.arohana, abhogi.avarohana);
+    expect(allowed?.has('P')).toBe(false);
+    expect(allowed?.has('M')).toBe(true);
+    const audit = auditScore(abhogi);
+    expect(audit.outOfRagaNotes).toBe(2);
+    expect(audit.badCells).toBe(0);
+  });
+
+  it('skips cell-pattern checksum for eduppu bridge lines (close_bar: false)', () => {
+    const score = createNewScore({
+      title: 'Bridge Test',
+      raga: 'Mōhanam',
+      tala: 'Ādi',
+      arohana: "S R2 G3 P D2 S'",
+      avarohana: "S' D2 P G3 R2 S",
+      cell_aksharas: [4, 2, 2],
+    });
+    score.blocks.push(scaffoldEduppuBridge('return to Pallavi'));
+    const audit = auditScore(score);
+    expect(audit.checkedCells).toBe(3);
+    expect(audit.badCells).toBe(0);
+  });
+
+  it('round-trips score.json cleanly via parseScoreJson', () => {
+    const serialized = JSON.stringify(SAMPLE_SCORE);
+    const parsed = parseScoreJson(serialized);
+    expect(parsed.title).toBe(SAMPLE_SCORE.title);
+    expect(parsed.blocks.length).toBe(SAMPLE_SCORE.blocks.length);
+    expect(parsed.blocks[0].cells[0][0].n).toBe(',');
+  });
+});
+
+describe('latexExport parity with render_notation.py', () => {
+  it('converts IAST diacritics to pdflatex accent macros', () => {
+    expect(toLatexAccents('sadāśiva ninnē')).toBe("sad\\=a\\'siva ninn\\=e");
+    expect(toLatexAccents('nīkepuḍu')).toBe('n\\={\\i}kepu\\d{d}u');
+  });
+
+  it('groups contiguous underline runs and handles close_bar and trailing_note', () => {
+    const score = createNewScore({
+      title: 'nīkepuḍu',
+      raga: 'Ābhōgi',
+      tala: 'Caturaśra Tripuṭa',
+      arohana: "S R2 G2 M1 D2 S'",
+      avarohana: "S' D2 M1 G2 R2 S",
+      cell_aksharas: [2],
+    });
+    score.blocks = [
+      {
+        section: 'Pallavi',
+        number: '1',
+        cells: [
+          [
+            { n: 'S', u: 1, oct: '', syl: 'da' },
+            { n: 'D', u: 1, oct: '.', syl: '' },
+            { n: 'S', u: 0, oct: "'", syl: 'ya' },
+          ],
+        ],
+      },
+      {
+        number: null,
+        close_bar: false,
+        trailing_note: 'return to Pallavi',
+        cells: [[{ n: 'R', u: 0, oct: '', syl: '' }]],
+      },
+    ];
+
+    const tex = renderScoreToLatex(score);
+    expect(tex).toContain('\\uline{\\sw{0.5000}{S}\\sw{0.5000}{\\mandra{D}}}\\sw{1.0000}{\\tara{S}}');
+    expect(tex).toContain('\\dpipe\\sw{1.0000}{R}');
+    expect(tex).toContain('\\quad\\textit{(return to Pallavi)}');
+    expect(tex).toContain('\\secthead{Pallavi}');
+  });
+});
+
+describe('allowlist verification', () => {
+  it('allows any email when allowlist is empty (Google Testing mode handles it)', async () => {
+    expect(await isEmailAllowed('anyone@gmail.com', '')).toBe(true);
+    expect(await isEmailAllowed('anyone@gmail.com', undefined)).toBe(true);
+  });
+
+  it('matches plain emails case-insensitively', async () => {
+    const list = 'Alice@gmail.com, bob@example.org';
+    expect(await isEmailAllowed('alice@gmail.com', list)).toBe(true);
+    expect(await isEmailAllowed('BOB@EXAMPLE.ORG', list)).toBe(true);
+    expect(await isEmailAllowed('eve@gmail.com', list)).toBe(false);
+  });
+
+  it('matches sha256 hashed email entries', async () => {
+    const hash = await sha256Hex('secret@gmail.com');
+    const list = `sha256:${hash}`;
+    expect(await isEmailAllowed('Secret@Gmail.com', list)).toBe(true);
+    expect(await isEmailAllowed('other@gmail.com', list)).toBe(false);
+  });
+});

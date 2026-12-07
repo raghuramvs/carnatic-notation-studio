@@ -1,0 +1,133 @@
+import { Printer, FileCode2 } from 'lucide-react';
+import type { CarnaticScore } from '../types/score';
+import { getExpectedPattern } from '../utils/scoreMath';
+import { TypesetRow } from './TypesetRow';
+
+interface FullScoreViewProps {
+  score: CarnaticScore;
+  onDownloadLatex: () => void;
+}
+
+export function FullScoreView({ score, onDownloadLatex }: FullScoreViewProps) {
+  return (
+    <div className="max-w-4xl mx-auto px-5 py-6 flex flex-col gap-4">
+      <div className="no-print flex items-center justify-between bg-[#FBF7EC] dark:bg-[#191714] border border-[#E4D9C2] dark:border-[#342F29] rounded-lg px-4 py-2.5">
+        <span className="text-xs text-[#5B5044] dark:text-[#C6BCAE]">
+          Publication preview — mirrors <code className="font-mono">notation-template.tex</code>{' '}
+          layout. Use browser Print for an instant PDF, or download <code className="font-mono">.tex</code>{' '}
+          for <code className="font-mono">pdflatex</code> / Overleaf.
+        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onDownloadLatex}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-xs font-medium text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
+          >
+            <FileCode2 size={14} /> Download .tex
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#1F4B4C] dark:bg-[#276466] text-white text-xs font-medium hover:bg-[#173939] dark:hover:bg-[#31797B] cursor-pointer"
+          >
+            <Printer size={14} /> Print / Save PDF
+          </button>
+        </div>
+      </div>
+
+      <article className="print-sheet bg-white dark:bg-[#1E1C19] border border-[#E4D9C2] dark:border-[#342F29] rounded-xl shadow-xs px-10 py-10 font-serif text-[#1E1A16] dark:text-[#EFEAE0]">
+        {/* Header block matching notation-template.tex */}
+        <header className="text-center pb-4 border-b border-[#D8CBAE] dark:border-[#342F29]">
+          <h1 className="text-2xl font-bold tracking-tight mb-1.5">
+            {score.title || 'Untitled Score'}
+          </h1>
+          <div className="text-sm leading-relaxed">
+            <div>
+              Rāga: <span className="font-semibold">{score.raga || '—'}</span>
+              {score.raga_note ? (
+                <span className="text-[#5B5044] dark:text-[#C6BCAE] ml-2">({score.raga_note})</span>
+              ) : null}
+            </div>
+            <div>
+              Tāḷa: <span className="font-semibold">{score.tala || '—'}</span>
+            </div>
+            {(score.arohana || score.avarohana) && (
+              <div className="mt-1 text-xs font-mono text-[#3E362E] dark:text-[#D4C9BA]">
+                Ārōhaṇa: {score.arohana || '—'}
+                <span className="mx-4 text-[#C9BDA0] dark:text-[#5B5349]">·</span>
+                Avarōhaṇa: {score.avarohana || '—'}
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* Running Sahitya */}
+        {score.sahitya && score.sahitya.length > 0 && (
+          <section className="py-4 border-b border-[#D8CBAE] dark:border-[#342F29]">
+            <h2 className="text-sm font-bold mb-2">Sāhitya</h2>
+            <div className="flex flex-col gap-1.5 text-sm">
+              {score.sahitya.map((sec, i) => (
+                <div key={i}>
+                  <span className="italic font-semibold mr-3">{sec.section}</span>
+                  <span>
+                    {sec.lines.filter(Boolean).join('  |  ')}
+                    {sec.lines.some(Boolean) ? '  ‖' : ''}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Key */}
+        <p className="text-xs text-[#4A4138] dark:text-[#C6BCAE] py-3 leading-relaxed">
+          <strong className="font-semibold text-[#1E1A16] dark:text-[#EFEAE0]">Key.</strong> Dot below a swara = mandra
+          sthāyi; dot above = tāra sthāyi. One underline = half beat; two underlines = quarter beat;
+          unmarked = one beat. A long vowel in the source is written as the letter followed by its
+          comma (<em>mā</em> = M ,). {score.grid_note || ''}
+        </p>
+
+        {/* Notation body */}
+        <section className="mt-2 flex flex-col gap-3">
+          {score.blocks.map((block, bi) => (
+            <div key={bi} className="print-avoid-break">
+              {block.section && (
+                <h3 className="text-base font-bold mt-4 mb-1.5 text-[#1F4B4C] dark:text-[#66C2C4]">{block.section}</h3>
+              )}
+              {block.label && (
+                <div className="text-xs italic text-[#5B5044] dark:text-[#C6BCAE] mb-1">{block.label}</div>
+              )}
+              <div className="flex items-start gap-2">
+                <span className="w-7 shrink-0 text-right font-bold text-xs pt-[7px] text-[#3E362E] dark:text-[#D4C9BA]">
+                  {block.number ? `${block.number}.` : ''}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <TypesetRow
+                    cells={block.cells}
+                    pattern={getExpectedPattern(score, block.cells.length)}
+                    closeBar={block.close_bar}
+                    trailingNote={block.trailing_note}
+                    aksharaPx={32}
+                    variant="sheet"
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
+        </section>
+
+        {/* Editorial notes */}
+        {score.notes && score.notes.filter(Boolean).length > 0 && (
+          <footer className="mt-8 pt-3 border-t border-[#D8CBAE] dark:border-[#342F29] text-xs text-[#4A4138] dark:text-[#C6BCAE]">
+            <div className="font-bold text-[#1E1A16] dark:text-[#EFEAE0] mb-1">Editorial notes.</div>
+            {score.notes.filter(Boolean).map((n, i) => (
+              <p key={i} className="mb-1">
+                {n}
+              </p>
+            ))}
+          </footer>
+        )}
+      </article>
+    </div>
+  );
+}

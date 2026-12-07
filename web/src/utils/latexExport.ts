@@ -1,0 +1,221 @@
+import { DUR, type CarnaticScore, type ScoreCell, type ScoreUnit } from '../types/score';
+
+/**
+ * Faithful TypeScript port of
+ * `.agents/skills/carnatic-notation-digitizer/scripts/render_notation.py`
+ * and `assets/notation-template.tex`.
+ *
+ * Keeps LaTeX output identical whether exported from the browser or via Python.
+ */
+
+const ACCENT: Record<string, string> = {
+  ā: '\\=a',
+  ī: '\\={\\i}',
+  ū: '\\=u',
+  ē: '\\=e',
+  ō: '\\=o',
+  ṛ: '\\d{r}',
+  ḍ: '\\d{d}',
+  ṭ: '\\d{t}',
+  ṇ: '\\d{n}',
+  ḷ: '\\d{l}',
+  ṃ: '\\d{m}',
+  ś: "\\'s",
+  ṣ: '\\d{s}',
+  ṅ: '\\.n',
+  Ā: '\\=A',
+  Ī: '\\={I}',
+  Ū: '\\=U',
+  Ē: '\\=E',
+  Ō: '\\=O',
+  Ś: "\\'S",
+  Ṭ: '\\d{T}',
+  Ḍ: '\\d{D}',
+  Ṇ: '\\d{N}',
+  Ṣ: '\\d{S}',
+  ṁ: '\\.{m}',
+  Ṁ: '\\.{M}',
+  '≈': '$\\approx$',
+};
+
+const LATEX_TEMPLATE = `% =====================================================================
+% Carnatic notation document template.
+%
+% COPY THIS PREAMBLE VERBATIM. Do not restyle it and do not re-derive
+% the lengths — they encode the tāḷa grid, and changing them silently
+% changes what the spacing means.
+%
+% Placeholders %%LIKE_THIS%% are filled by scripts/render_notation.py.
+% =====================================================================
+\\documentclass[10pt]{article}
+\\usepackage[T1]{fontenc}
+\\usepackage[margin=0.85in]{geometry}
+\\usepackage{adjustbox}
+\\usepackage{parskip}
+
+% --- underline macros -------------------------------------------------
+\\newlength{\\ud}\\setlength{\\ud}{5.0pt}
+\\newlength{\\udii}\\setlength{\\udii}{7.4pt}
+\\newcommand{\\uline}[1]{%
+  \\begingroup\\setbox0=\\hbox{#1}%
+  \\rlap{\\raisebox{-\\ud}{\\rule{\\wd0}{0.4pt}}}\\box0\\endgroup}
+\\newcommand{\\uuline}[1]{%
+  \\begingroup\\setbox0=\\hbox{#1}%
+  \\rlap{\\raisebox{-\\ud}{\\rule{\\wd0}{0.4pt}}}%
+  \\rlap{\\raisebox{-\\udii}{\\rule{\\wd0}{0.4pt}}}\\box0\\endgroup}
+\\setlength{\\parindent}{0pt}
+
+% --- tāḷa grid lengths -----------------------------------------------
+\\newlength{\\aksh}\\setlength{\\aksh}{0.81cm}
+\\newlength{\\pipew}\\setlength{\\pipew}{0.26cm}
+
+% --- semantic macros --------------------------------------------------
+\\newcommand{\\sw}[2]{\\makebox[#1\\aksh][c]{#2}}
+\\newcommand{\\pipe}{\\makebox[\\pipew][c]{$|$}}
+\\newcommand{\\dpipe}{\\makebox[\\pipew][c]{$\\|$}}
+\\newcommand{\\mandra}[1]{\\d{#1}}
+\\newcommand{\\tara}[1]{\\.{#1}}
+
+\\newcommand{\\secthead}[1]{%
+  \\ifvmode\\else\\newline\\fi\\par\\vspace{14pt}{\\bfseries\\large #1\\par}\\vspace{4pt}}
+
+\\newcommand{\\linelabel}[1]{{\\small\\itshape #1}\\\\[3pt]}
+
+\\newcommand{\\sangati}[3]{%
+  \\noindent\\begin{adjustbox}{max width=\\linewidth}
+  \\begin{tabular}{@{}p{0.5cm}@{}l@{}}
+  {\\bfseries #1} & \\footnotesize #2\\\\[-0.7ex]
+   & \\footnotesize #3
+  \\end{tabular}
+  \\end{adjustbox}\\\\[7pt]}
+
+\\begin{document}
+
+\\begin{center}
+{\\Large\\bfseries %%TITLE%%}\\\\[5pt]
+R\\=aga: %%RAGA%%%%RAGANOTE%%\\\\
+T\\=a\\d{l}a: %%TALA%%\\\\[3pt]
+\\=Ar\\=oha\\d{n}a:\\ \\ %%AROHANA%%\\qquad Avar\\=oha\\d{n}a:\\ \\ %%AVAROHANA%%
+\\end{center}
+\\vspace{2pt}\\hrule\\vspace{7pt}
+
+{\\bfseries S\\=ahitya}\\\\[4pt]
+%%SAHITYA%%
+\\vspace{7pt}\\hrule\\vspace{5pt}
+
+{\\small\\textbf{Key.} Dot below a swara = mandra sth\\=ayi; dot above = t\\=ara
+sth\\=ayi. One underline = half beat; two underlines = quarter beat; unmarked
+= one beat. A long vowel in the source is written here as the letter followed
+by its comma (Kannada \\emph{m\\=a} $=$ M\\,,). %%GRIDNOTE%%}
+\\vspace{10pt}
+
+%%BODY%%
+
+\\vspace{6pt}\\hrule\\vspace{5pt}
+{\\small\\textbf{Editorial notes.}\\\\
+%%NOTES%%}
+
+\\end{document}
+`;
+
+export function toLatexAccents(input: string): string {
+  let out = '';
+  for (const ch of input) {
+    out += ACCENT[ch] ?? ch;
+  }
+  return out;
+}
+
+function formatSwara(note: ScoreUnit): string {
+  const ch = note.n;
+  if (ch === ',') return ',';
+  if (note.oct === '.') return `\\mandra{${ch}}`;
+  if (note.oct === "'") return `\\tara{${ch}}`;
+  return ch;
+}
+
+function renderRow(cells: ScoreCell[], sahitya: boolean, closeBar = true): string {
+  const out: string[] = ['\\dpipe'];
+
+  cells.forEach((cell, ci) => {
+    if (ci > 0) out.push('\\pipe');
+    if (cell.length === 0) return;
+
+    const runs: ScoreUnit[][] = [];
+    let cur: ScoreUnit[] = [cell[0]];
+    for (let i = 1; i < cell.length; i++) {
+      if (cell[i].u === cur[cur.length - 1].u) {
+        cur.push(cell[i]);
+      } else {
+        runs.push(cur);
+        cur = [cell[i]];
+      }
+    }
+    runs.push(cur);
+
+    for (const run of runs) {
+      if (sahitya) {
+        out.push(
+          run
+            .map((n) => `\\sw{${(DUR[n.u] ?? 1).toFixed(4)}}{${toLatexAccents(n.syl || '')}}`)
+            .join(''),
+        );
+      } else {
+        const inner = run
+          .map((n) => `\\sw{${(DUR[n.u] ?? 1).toFixed(4)}}{${formatSwara(n)}}`)
+          .join('');
+        const u = run[0].u;
+        if (u === 0) {
+          out.push(inner);
+        } else if (u === 1) {
+          out.push(`\\uline{${inner}}`);
+        } else {
+          out.push(`\\uuline{${inner}}`);
+        }
+      }
+    }
+  });
+
+  if (closeBar) out.push('\\dpipe');
+  return out.join('');
+}
+
+export function renderScoreToLatex(score: CarnaticScore): string {
+  const sahLines = (score.sahitya || []).map((sec) => {
+    const joined = sec.lines.map((l) => toLatexAccents(l)).join('\\ $|$\\ ');
+    return `\\emph{${toLatexAccents(sec.section)}}\\quad ${joined}\\ $\\|$\\\\[3pt]`;
+  });
+
+  const bodyLines: string[] = [];
+  for (const b of score.blocks) {
+    if (b.section) {
+      bodyLines.push(`\\secthead{${toLatexAccents(b.section)}}`);
+    }
+    if (b.label) {
+      bodyLines.push(`\\linelabel{${toLatexAccents(b.label)}}`);
+    }
+    const num = b.number ? `${b.number}.` : '';
+    const closeBar = b.close_bar !== false;
+    let sahityaRow = renderRow(b.cells, true, closeBar);
+    if (b.trailing_note) {
+      sahityaRow += `\\quad\\textit{(${toLatexAccents(b.trailing_note)})}`;
+    }
+    bodyLines.push(
+      `\\sangati{${num}}{${renderRow(b.cells, false, closeBar)}}{${sahityaRow}}`,
+    );
+  }
+
+  const ragaNote = score.raga_note?.trim() || '';
+  const notesLatex = (score.notes || []).map((n) => toLatexAccents(n)).join('\\\\\n');
+
+  return LATEX_TEMPLATE.replace('%%TITLE%%', () => toLatexAccents(score.title || ''))
+    .replace('%%RAGANOTE%%', () => (ragaNote ? ` \\quad (${toLatexAccents(ragaNote)})` : ''))
+    .replace('%%RAGA%%', () => toLatexAccents(score.raga || ''))
+    .replace('%%TALA%%', () => toLatexAccents(score.tala || ''))
+    .replace('%%AROHANA%%', () => toLatexAccents(score.arohana || ''))
+    .replace('%%AVAROHANA%%', () => toLatexAccents(score.avarohana || ''))
+    .replace('%%SAHITYA%%', () => sahLines.join('\n'))
+    .replace('%%GRIDNOTE%%', () => toLatexAccents(score.grid_note || ''))
+    .replace('%%BODY%%', () => bodyLines.join('\n'))
+    .replace('%%NOTES%%', () => notesLatex);
+}
