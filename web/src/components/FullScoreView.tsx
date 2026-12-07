@@ -250,7 +250,7 @@ export function FullScoreView({
                   <div className="text-xs italic text-[#5B5044] dark:text-[#C6BCAE] mb-1">{block.label}</div>
                 )}
                 <div className="flex items-start gap-2">
-                  <span className="w-7 shrink-0 text-right font-bold text-xs pt-[7px] text-[#3E362E] dark:text-[#D4C9BA]">
+                  <span className="w-7 shrink-0 text-right font-bold text-xs pt-[13px] text-[#3E362E] dark:text-[#D4C9BA]">
                     {block.number ? `${block.number}.` : ''}
                   </span>
                   <div className="flex-1 min-w-0">

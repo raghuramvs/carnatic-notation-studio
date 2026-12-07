@@ -652,19 +652,29 @@ export function SwaraFreeTextEditor({
                 }`}
               >
                 {unit.oct === "'" && (
-                  <span
+                  <svg
                     aria-hidden="true"
+                    width="4"
+                    height="4"
+                    viewBox="0 0 4 4"
                     className={`absolute ${
                       isIndic ? '-top-[5px]' : '-top-[4px]'
-                    } left-1/2 -translate-x-1/2 w-[3.5px] h-[3.5px] rounded-full bg-current`}
-                  />
+                    } left-1/2 -translate-x-1/2 overflow-visible`}
+                  >
+                    <circle cx="2" cy="2" r="1.75" fill="currentColor" />
+                  </svg>
                 )}
                 <span>{tok.text}</span>
                 {unit.oct === '.' && (
-                  <span
+                  <svg
                     aria-hidden="true"
-                    className="absolute -bottom-[1px] left-1/2 -translate-x-1/2 w-[3.5px] h-[3.5px] rounded-full bg-current"
-                  />
+                    width="4"
+                    height="4"
+                    viewBox="0 0 4 4"
+                    className="absolute -bottom-[2px] left-1/2 -translate-x-1/2 overflow-visible"
+                  >
+                    <circle cx="2" cy="2" r="1.75" fill="currentColor" />
+                  </svg>
                 )}
               </span>
             </React.Fragment>

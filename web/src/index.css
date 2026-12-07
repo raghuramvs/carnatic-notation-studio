@@ -61,11 +61,28 @@ html.dark {
     max-width: none !important;
     background: #ffffff !important;
     color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .print-sheet * {
     color: #000000 !important;
-    border-color: #d0c8b8 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print-sheet header,
+  .print-sheet section,
+  .print-sheet footer {
+    border-color: #c8c0b0 !important;
+  }
+
+  .print-sheet .swara-underline {
+    border-bottom-color: #000000 !important;
+  }
+
+  .print-sheet .typeset-row {
+    overflow: visible !important;
   }
 
   .print-avoid-break {

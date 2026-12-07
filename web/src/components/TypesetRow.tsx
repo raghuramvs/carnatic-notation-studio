@@ -98,8 +98,8 @@ export function TypesetRow({
     <div
       className={
         isSheet
-          ? 'flex flex-col gap-2 py-1 overflow-x-auto'
-          : 'flex flex-col gap-2 py-2.5 px-3 bg-[#F6F0E2] dark:bg-[#25221D] rounded-md border border-[#E4D9C2] dark:border-[#36312A] overflow-x-auto'
+          ? 'typeset-row flex flex-col gap-2 py-1.5 overflow-x-auto'
+          : 'typeset-row flex flex-col gap-2 py-2.5 px-3 bg-[#F6F0E2] dark:bg-[#25221D] rounded-md border border-[#E4D9C2] dark:border-[#36312A] overflow-x-auto'
       }
     >
       {slices.map((slice, rowIdx) => {
@@ -113,7 +113,7 @@ export function TypesetRow({
 
         return (
           <div key={rowIdx} className="flex flex-wrap items-start gap-y-2">
-            <span className="text-[#8A7A5C] dark:text-[#9E9281] mr-1.5 font-sans text-base leading-[26px] select-none">
+            <span className="text-[#8A7A5C] dark:text-[#9E9281] mr-1.5 font-sans text-base leading-[26px] pt-[5px] select-none">
               {openIsDouble ? '‖' : '|'}
             </span>
 
@@ -126,7 +126,7 @@ export function TypesetRow({
                 <React.Fragment key={globalIdx}>
                   {localIdx > 0 && (
                     <span
-                      className={`font-sans text-base leading-[26px] select-none ${
+                      className={`font-sans text-base leading-[26px] pt-[5px] select-none ${
                         isCycleBar
                           ? 'mx-2 font-semibold text-[#5B5044] dark:text-[#C6BCAE]'
                           : 'mx-1.5 text-[#8A7A5C] dark:text-[#9E9281]'
@@ -137,15 +137,18 @@ export function TypesetRow({
                   )}
                   <div className="flex flex-col items-stretch">
                     {/* Swara row with continuous underline runs (contracted long vowels in Kannada/Devanagari) */}
-                    <div className="flex items-end min-h-[26px]">
+                    <div className="flex items-end min-h-[31px] pt-[6px]">
                       {runs.map((run, ri) => {
                         const displayTokens = buildCellDisplayTokens(run, sahityaScript);
                         const isIndic = isIndicSwaraScript(sahityaScript);
+                        const hasUnderline = run[0].u > 0;
                         return (
                           <div
                             key={ri}
                             style={underlineDecoration(run[0].u)}
-                            className="flex items-center pb-[3px]"
+                            className={`flex items-center pb-[4px] ${
+                              hasUnderline ? 'swara-underline' : ''
+                            }`}
                           >
                             {displayTokens.map((tok, ti) => {
                               const u = tok.primary;
@@ -167,19 +170,29 @@ export function TypesetRow({
                                   }`}
                                 >
                                   {u.oct === "'" && (
-                                    <span
+                                    <svg
                                       aria-hidden="true"
+                                      width="4"
+                                      height="4"
+                                      viewBox="0 0 4 4"
                                       className={`absolute ${
-                                        isIndic ? '-top-[6px]' : '-top-[5px]'
-                                      } left-1/2 -translate-x-1/2 w-[3.5px] h-[3.5px] rounded-full bg-current`}
-                                    />
+                                        isIndic ? '-top-[5px]' : '-top-[4px]'
+                                      } left-1/2 -translate-x-1/2 overflow-visible`}
+                                    >
+                                      <circle cx="2" cy="2" r="1.75" fill="currentColor" />
+                                    </svg>
                                   )}
                                   <span>{tok.text}</span>
                                   {u.oct === '.' && (
-                                    <span
+                                    <svg
                                       aria-hidden="true"
-                                      className="absolute -bottom-[2px] left-1/2 -translate-x-1/2 w-[3.5px] h-[3.5px] rounded-full bg-current"
-                                    />
+                                      width="4"
+                                      height="4"
+                                      viewBox="0 0 4 4"
+                                      className="absolute -bottom-[3px] left-1/2 -translate-x-1/2 overflow-visible"
+                                    >
+                                      <circle cx="2" cy="2" r="1.75" fill="currentColor" />
+                                    </svg>
                                   )}
                                 </span>
                               );
@@ -216,7 +229,7 @@ export function TypesetRow({
             })}
 
             {!(isLast && closeBar === false) && (
-              <span className="text-[#8A7A5C] dark:text-[#9E9281] ml-1.5 font-sans text-base leading-[26px] select-none">
+              <span className="text-[#8A7A5C] dark:text-[#9E9281] ml-1.5 font-sans text-base leading-[26px] pt-[5px] select-none">
                 {endIsDouble ? '‖' : '|'}
               </span>
             )}
