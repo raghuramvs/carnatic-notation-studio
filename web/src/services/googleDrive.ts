@@ -52,6 +52,13 @@ export interface SavedDrivePdfResult {
   folderPath: string;
 }
 
+export interface DrivePdfFile {
+  id: string;
+  name: string;
+  modifiedTime?: string;
+  webViewLink?: string;
+}
+
 export interface DriveProject {
   /** Project folder ID inside the top-level app folder */
   id: string;
@@ -484,11 +491,42 @@ export async function trashProject(accessToken: string, projectFolderId: string)
 }
 
 /**
+ * Lists existing non-trashed PDF files inside the active Project folder (or top-level
+ * app folder if no project is active) so the user can pick a filename or overwrite one.
+ */
+export async function listProjectPdfs(
+  accessToken: string,
+  options: {
+    project?: DriveProject | null;
+    rootFolderName?: string;
+  } = {},
+): Promise<{ files: DrivePdfFile[]; folderPath: string }> {
+  const rootName = options.rootFolderName || getDefaultDriveFolderName();
+  let targetParentId: string;
+  let folderPath: string;
+
+  if (options.project && (await isDriveItemActive(accessToken, options.project.id))) {
+    targetParentId = options.project.id;
+    folderPath = `${rootName}/${options.project.name}`;
+  } else {
+    targetParentId = await ensureRootFolder(accessToken, rootName);
+    folderPath = rootName;
+  }
+
+  const q = `'${escapeDriveQuery(targetParentId)}' in parents and mimeType='application/pdf' and trashed=false`;
+  const fields = 'files(id,name,modifiedTime,webViewLink)';
+  const url = `${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=${encodeURIComponent(fields)}&orderBy=modifiedTime desc&pageSize=100`;
+  const res = await driveFetch(url, accessToken);
+  const data = (await res.json()) as { files?: DrivePdfFile[] };
+  return { files: data.files || [], folderPath };
+}
+
+/**
  * Saves a rendered PDF Blob directly into the active Project folder in Google Drive
  * (or into the top-level `Carnatic Notation Studio` folder if working on an unsaved draft).
  *
- * If a non-trashed PDF with the same filename already exists in that folder, updates it
- * in place via PATCH instead of creating duplicates.
+ * When `existingFileId` is provided (or a non-trashed PDF with the same filename already
+ * exists in that folder), updates it in place via PATCH instead of creating duplicates.
  */
 export async function savePdfToDrive(
   accessToken: string,
@@ -497,9 +535,11 @@ export async function savePdfToDrive(
   options: {
     project?: DriveProject | null;
     rootFolderName?: string;
+    existingFileId?: string;
   } = {},
 ): Promise<SavedDrivePdfResult> {
-  const cleanName = filename.trim().endsWith('.pdf') ? filename.trim() : `${filename.trim()}.pdf`;
+  const trimmed = filename.trim();
+  const cleanName = trimmed.toLowerCase().endsWith('.pdf') ? trimmed : `${trimmed}.pdf`;
   const rootName = options.rootFolderName || getDefaultDriveFolderName();
 
   let targetParentId: string;
@@ -513,17 +553,20 @@ export async function savePdfToDrive(
     folderPath = rootName;
   }
 
-  // Check if a PDF with the exact same name already exists in the target folder
-  const q = `'${escapeDriveQuery(targetParentId)}' in parents and name='${escapeDriveQuery(cleanName)}' and trashed=false`;
-  const listUrl = `${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=5`;
-  const listRes = await driveFetch(listUrl, accessToken);
-  const listData = (await listRes.json()) as { files?: Array<{ id: string; name: string }> };
-  const existing = listData.files?.[0];
+  let overwriteId = options.existingFileId;
+  if (!overwriteId) {
+    // Check if a PDF with the exact same name already exists in the target folder
+    const q = `'${escapeDriveQuery(targetParentId)}' in parents and name='${escapeDriveQuery(cleanName)}' and trashed=false`;
+    const listUrl = `${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=5`;
+    const listRes = await driveFetch(listUrl, accessToken);
+    const listData = (await listRes.json()) as { files?: Array<{ id: string; name: string }> };
+    overwriteId = listData.files?.[0]?.id;
+  }
 
   const fields = 'id,name,webViewLink,modifiedTime';
-  if (existing) {
+  if (overwriteId) {
     const { body, contentType } = buildBinaryMultipartBody({ name: cleanName }, pdfBlob);
-    const patchUrl = `${DRIVE_UPLOAD_API}/files/${encodeURIComponent(existing.id)}?uploadType=multipart&fields=${encodeURIComponent(fields)}`;
+    const patchUrl = `${DRIVE_UPLOAD_API}/files/${encodeURIComponent(overwriteId)}?uploadType=multipart&fields=${encodeURIComponent(fields)}`;
     const res = await driveFetch(patchUrl, accessToken, {
       method: 'PATCH',
       headers: { 'Content-Type': contentType },

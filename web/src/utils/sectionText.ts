@@ -69,7 +69,7 @@ function formatCellText(cell: ScoreCell, script: SahityaScript): { swara: string
     const u = cell[i].u;
     const run: ScoreUnit[] = [cell[i]];
     i += 1;
-    while (i < cell.length && cell[i].u === u) {
+    while (i < cell.length && cell[i].u === u && !(cell[i].u > 0 && cell[i].brk)) {
       run.push(cell[i]);
       i += 1;
     }

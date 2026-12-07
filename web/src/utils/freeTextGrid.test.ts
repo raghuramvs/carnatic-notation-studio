@@ -9,6 +9,8 @@ import {
   resolveInheritedUnderline,
   setOctaveInRange,
   snapUnitsToGrid,
+  splitOrJoinUnderlineRange,
+  toggleUnderlineBreakAt,
 } from './freeTextGrid';
 
 function makeUnits(str: string, u: 0 | 1 | 2 | 3 = 0): ScoreUnit[] {
@@ -184,5 +186,32 @@ describe('freeTextGrid — snap to grid & conformance', () => {
     expect(fourCycles.overflow.length).toBe(0);
     expect(fourCycles.canSnapCleanly).toBe(true);
     expect(fourCycles.toScoreCells().length).toBe(8);
+  });
+
+  it('splits and joins underline subgroups inside fast passages cleanly', () => {
+    // 4 contiguous single-underlined notes: [S R G M]
+    const fast = makeUnits('SRGM', 1);
+
+    // Toggle split at index 2 -> [S R] [G M]
+    const split = toggleUnderlineBreakAt(fast, 2);
+    expect(split[2].brk).toBe(true);
+    expect(split[1].brk).toBeUndefined();
+
+    // Toggling again rejoins -> [S R G M]
+    const rejoined = toggleUnderlineBreakAt(split, 2);
+    expect(rejoined[2].brk).toBeUndefined();
+
+    // Highlighting middle pair [1, 3) isolates it: [S] [R G] [M]
+    const isolated = splitOrJoinUnderlineRange(fast, 1, 3);
+    expect(isolated[1].brk).toBe(true);
+    expect(isolated[3].brk).toBe(true);
+
+    // Highlighting across the splits [0, 4) joins them all back into one group
+    const joinedAll = splitOrJoinUnderlineRange(isolated, 0, 4);
+    expect(joinedAll.every((u) => !u.brk)).toBe(true);
+
+    // Resetting underline to 0 clears any stale brk flag
+    const cleared = adjustUnderlinesInRange(split, 0, 4, -1);
+    expect(cleared.every((u) => u.u === 0 && !u.brk)).toBe(true);
   });
 });

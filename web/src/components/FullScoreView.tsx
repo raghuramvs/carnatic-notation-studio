@@ -1,20 +1,20 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   Printer,
   FileCode2,
   ClipboardCopy,
   Check,
   UploadCloud,
-  Loader2,
   ExternalLink,
   AlertCircle,
   CheckCircle2,
 } from 'lucide-react';
 import type { CarnaticScore } from '../types/score';
-import type { SavedDrivePdfResult } from '../services/googleDrive';
+import type { DrivePdfFile, SavedDrivePdfResult } from '../services/googleDrive';
 import { getExpectedPattern, getPatternArray } from '../utils/scoreMath';
 import { computeTalaLayout } from '../utils/talaLayout';
 import { buildPdfFilename, renderSheetElementToPdfBlob } from '../utils/pdfExport';
+import { SavePdfModal } from './SavePdfModal';
 import {
   formatAllSahityaAsText,
   formatNotationSectionAsText,
@@ -32,25 +32,33 @@ import { TypesetRow } from './TypesetRow';
 interface FullScoreViewProps {
   score: CarnaticScore;
   projectName?: string | null;
+  rootFolderName?: string;
   sahityaScript: SahityaScript;
   canSaveToDrive?: boolean;
   onChangeSahityaScript: (script: SahityaScript) => void;
   onDownloadLatex: () => void;
-  onSavePdfToDrive?: (pdfBlob: Blob, filename: string) => Promise<SavedDrivePdfResult>;
+  onListProjectPdfs?: () => Promise<{ files: DrivePdfFile[]; folderPath: string }>;
+  onSavePdfToDrive?: (
+    pdfBlob: Blob,
+    filename: string,
+    existingFileId?: string,
+  ) => Promise<SavedDrivePdfResult>;
 }
 
 export function FullScoreView({
   score,
   projectName,
+  rootFolderName = 'Carnatic Notation Studio',
   sahityaScript,
   canSaveToDrive = false,
   onChangeSahityaScript,
   onDownloadLatex,
+  onListProjectPdfs,
   onSavePdfToDrive,
 }: FullScoreViewProps) {
   const sheetRef = useRef<HTMLElement | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [savingPdf, setSavingPdf] = useState(false);
+  const [pdfModalOpen, setPdfModalOpen] = useState(false);
   const [savedPdf, setSavedPdf] = useState<SavedDrivePdfResult | null>(null);
   const [pdfError, setPdfError] = useState('');
   const activeLayout = computeTalaLayout(getPatternArray(score), score.cycles_per_line);
@@ -64,21 +72,26 @@ export function FullScoreView({
     }, 1500);
   }
 
-  async function handleSavePdfToDrive() {
-    if (!sheetRef.current || !onSavePdfToDrive || savingPdf) return;
-    setSavingPdf(true);
+  const defaultPdfName = buildPdfFilename(
+    projectName || score.title || 'carnatic-score',
+    sahityaScript,
+  );
+  const fallbackFolderPath = projectName ? `${rootFolderName}/${projectName}` : rootFolderName;
+
+  const handleLoadExistingPdfs = useCallback(async () => {
+    if (!onListProjectPdfs) {
+      return { files: [], folderPath: fallbackFolderPath };
+    }
+    return onListProjectPdfs();
+  }, [onListProjectPdfs, fallbackFolderPath]);
+
+  async function handleConfirmSavePdf(filename: string, existingFileId?: string) {
+    if (!sheetRef.current || !onSavePdfToDrive) return;
     setPdfError('');
     setSavedPdf(null);
-    try {
-      const pdfBlob = await renderSheetElementToPdfBlob(sheetRef.current);
-      const filename = buildPdfFilename(projectName || score.title || 'carnatic-score', sahityaScript);
-      const result = await onSavePdfToDrive(pdfBlob, filename);
-      setSavedPdf(result);
-    } catch (err) {
-      setPdfError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setSavingPdf(false);
-    }
+    const pdfBlob = await renderSheetElementToPdfBlob(sheetRef.current);
+    const result = await onSavePdfToDrive(pdfBlob, filename, existingFileId);
+    setSavedPdf(result);
   }
 
   return (
@@ -116,20 +129,11 @@ export function FullScoreView({
           {canSaveToDrive && onSavePdfToDrive && (
             <button
               type="button"
-              onClick={handleSavePdfToDrive}
-              disabled={savingPdf}
-              title={`Save ${buildPdfFilename(projectName || score.title || 'carnatic-score', sahityaScript)} directly to Google Drive`}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#A9762F] text-white text-xs font-medium hover:bg-[#8E6224] disabled:opacity-60 cursor-pointer"
+              onClick={() => setPdfModalOpen(true)}
+              title={`Choose a filename and save PDF to ${fallbackFolderPath}`}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#A9762F] text-white text-xs font-medium hover:bg-[#8E6224] cursor-pointer"
             >
-              {savingPdf ? (
-                <>
-                  <Loader2 size={14} className="animate-spin" /> Saving PDF…
-                </>
-              ) : (
-                <>
-                  <UploadCloud size={14} /> Save PDF to Drive
-                </>
-              )}
+              <UploadCloud size={14} /> Save PDF to Drive
             </button>
           )}
           <button
@@ -392,6 +396,15 @@ export function FullScoreView({
           </footer>
         )}
       </article>
+
+      <SavePdfModal
+        open={pdfModalOpen}
+        defaultFilename={defaultPdfName}
+        fallbackFolderPath={fallbackFolderPath}
+        onClose={() => setPdfModalOpen(false)}
+        onLoadExistingPdfs={handleLoadExistingPdfs}
+        onConfirmSave={handleConfirmSavePdf}
+      />
     </div>
   );
 }

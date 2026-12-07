@@ -182,6 +182,38 @@ describe('latexExport parity with render_notation.py', () => {
     expect(tex).toContain('\\sangati{1.}{\\dpipe');
     expect(tex).toContain('\\sangati{}{\\dpipe');
   });
+
+  it('round-trips underline subgroup breaks (brk) and emits split \\uline groups in LaTeX', () => {
+    const score = createNewScore({
+      title: 'Subgroup Test',
+      raga: 'Mōhanam',
+      tala: 'Ādi',
+      arohana: "S R2 G3 P D2 S'",
+      avarohana: "S' D2 P G3 R2 S",
+      cell_aksharas: [2],
+    });
+    score.blocks = [
+      {
+        number: '1',
+        cells: [
+          [
+            { n: 'S', u: 1, oct: '', syl: 'sa' },
+            { n: 'R', u: 1, oct: '', syl: 'ri' },
+            { n: 'G', u: 1, oct: '', syl: 'ga', brk: true },
+            { n: 'P', u: 1, oct: '', syl: 'pa' },
+          ],
+        ],
+      },
+    ];
+
+    const parsed = parseScoreJson(JSON.stringify(score));
+    expect(parsed.blocks[0].cells[0][2].brk).toBe(true);
+
+    const tex = renderScoreToLatex(parsed);
+    expect(tex).toContain(
+      '\\uline{\\sw{0.5000}{S}\\sw{0.5000}{R}}\\,\\uline{\\sw{0.5000}{G}\\sw{0.5000}{P}}',
+    );
+  });
 });
 
 describe('allowlist verification', () => {

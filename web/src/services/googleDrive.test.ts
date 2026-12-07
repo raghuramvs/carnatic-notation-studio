@@ -3,6 +3,7 @@ import { SAMPLE_SCORE } from '../data/sampleScore';
 import {
   _resetDriveCachesForTests,
   ensureRootFolder,
+  listProjectPdfs,
   savePdfToDrive,
   saveProjectScore,
   type DriveProject,
@@ -260,5 +261,43 @@ describe('googleDrive saveProjectScore recovery', () => {
     expect(second.updated).toBe(true);
     expect(second.id).toBe('pdf-file-1');
     expect(methods).toEqual(['POST', 'PATCH']);
+
+    // Also test explicit existingFileId overwrite (skips redundant search)
+    const third = await savePdfToDrive('fake-token', blob, 'vatapi.pdf', {
+      project,
+      rootFolderName: 'Carnatic Notation Studio',
+      existingFileId: 'pdf-file-1',
+    });
+    expect(third.updated).toBe(true);
+    expect(third.id).toBe('pdf-file-1');
+  });
+
+  it('lists existing PDFs inside the active project folder', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method || 'GET';
+
+      if (method === 'GET' && url.includes('/files/proj-42?fields=id,trashed')) {
+        return jsonResponse({ id: 'proj-42', trashed: false });
+      }
+      if (method === 'GET' && url.includes('application%2Fpdf')) {
+        return jsonResponse({
+          files: [
+            { id: 'pdf-1', name: 'vatapi.pdf', modifiedTime: '2026-12-07T10:00:00Z' },
+            { id: 'pdf-2', name: 'vatapi-kn.pdf', modifiedTime: '2026-12-07T09:00:00Z' },
+          ],
+        });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await listProjectPdfs('fake-token', {
+      project: { id: 'proj-42', name: 'Vātāpi' },
+      rootFolderName: 'Carnatic Notation Studio',
+    });
+    expect(res.folderPath).toBe('Carnatic Notation Studio/Vātāpi');
+    expect(res.files.map((f) => f.name)).toEqual(['vatapi.pdf', 'vatapi-kn.pdf']);
   });
 });

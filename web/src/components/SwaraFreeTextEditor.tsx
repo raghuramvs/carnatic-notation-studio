@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Underline,
   RemoveFormatting,
+  SplitSquareHorizontal,
   CheckCircle2,
   AlertTriangle,
   CircleDot,
@@ -25,6 +26,8 @@ import {
   setOctaveInRange,
   setUnderlineInRange,
   snapUnitsToGrid,
+  splitOrJoinUnderlineRange,
+  toggleUnderlineBreakAt,
   type SnappedUnit,
 } from '../utils/freeTextGrid';
 import {
@@ -67,7 +70,10 @@ function groupSnappedByUnderline(items: SnappedUnit[]): SnappedUnit[][] {
   const runs: SnappedUnit[][] = [];
   let cur: SnappedUnit[] = [items[0]];
   for (let i = 1; i < items.length; i++) {
-    if (items[i].unit.u === cur[cur.length - 1].unit.u) {
+    const prev = cur[cur.length - 1];
+    const sameSpeed = items[i].unit.u === prev.unit.u;
+    const hasSplit = items[i].unit.u > 0 && Boolean(items[i].unit.brk);
+    if (sameSpeed && !hasSplit) {
       cur.push(items[i]);
     } else {
       runs.push(cur);
@@ -120,6 +126,8 @@ export function SwaraFreeTextEditor({
   const [focusPos, setFocusPos] = useState(units.length);
   /** Remembers the underline level of a just-deleted note while the caret stays put (Docs/Word style) */
   const [deletedUnderline, setDeletedUnderline] = useState<UnderlineLevel | null>(null);
+  /** Arms a subgroup break on the very next typed note when typing continuously in a fast underlined passage */
+  const [pendingSplit, setPendingSplit] = useState(false);
 
   const isPlacing = Boolean(pendingSyllable && onPlaceSyllable);
   const displayPendingSyllable = pendingSyllable
@@ -140,9 +148,10 @@ export function SwaraFreeTextEditor({
   );
 
   // Determine whether a (swara, comma) pair inside a cell may merge into a single Indic long vowel.
-  // Never merge across a cell-boundary straddle or across a caret/selection split landing mid-pair.
+  // Never merge across a cell-boundary straddle, an explicit underline split, or a caret/selection split landing mid-pair.
   const canMergeVisualPair = (first: SnappedUnit, second: SnappedUnit): boolean => {
     if (first.straddlesBoundary || second.straddlesBoundary) return false;
+    if (second.unit.u > 0 && second.unit.brk) return false;
     if (swaraFocused && !hasSelection && clampedFocus === second.flatIndex) return false;
     if (hasSelection && (selStart === second.flatIndex || selEnd === second.flatIndex)) return false;
     return true;
@@ -158,7 +167,7 @@ export function SwaraFreeTextEditor({
         cell.units,
         (su) => su.unit,
         sahityaScript,
-        (a, b) => !a.straddlesBoundary && !b.straddlesBoundary,
+        (a, b) => !a.straddlesBoundary && !b.straddlesBoundary && !(b.unit.u > 0 && b.unit.brk),
       );
       for (const tok of tokens) {
         sylIdxs.push(tok.primary.flatIndex);
@@ -232,6 +241,7 @@ export function SwaraFreeTextEditor({
   function setCaret(pos: number, extend = false) {
     const clamped = Math.max(0, Math.min(units.length, pos));
     setDeletedUnderline(null);
+    setPendingSplit(false);
     if (extend) {
       setFocusPos(clamped);
     } else {
@@ -273,6 +283,35 @@ export function SwaraFreeTextEditor({
     containerRef.current?.focus();
   }
 
+  function applySplitOrJoinUnderline() {
+    if (hasSelection) {
+      onChange(splitOrJoinUnderlineRange(units, selStart, selEnd));
+      setPendingSplit(false);
+      containerRef.current?.focus();
+      return;
+    }
+
+    // Caret sits directly between two same-speed underlined notes -> toggle split right here
+    if (
+      clampedFocus > 0 &&
+      clampedFocus < units.length &&
+      units[clampedFocus].u > 0 &&
+      units[clampedFocus - 1].u === units[clampedFocus].u
+    ) {
+      onChange(toggleUnderlineBreakAt(units, clampedFocus));
+      setPendingSplit(false);
+      containerRef.current?.focus();
+      return;
+    }
+
+    // Caret is at the end of (or after) an underlined note while typing -> arm next typed note to open a fresh subgroup
+    const inheritedU = resolveInheritedUnderline(units, selStart, selEnd, deletedUnderline);
+    if (inheritedU > 0) {
+      setPendingSplit((prev) => !prev);
+      containerRef.current?.focus();
+    }
+  }
+
   function handleNudgeActiveSyl(delta: -1 | 1) {
     if (activeSylIndex == null) return;
     const { units: next, nextIndex } = nudgeSyllable(units, activeSylIndex, delta);
@@ -299,11 +338,12 @@ export function SwaraFreeTextEditor({
     if (acceptedChars.length === 0) return;
 
     const inheritedU = resolveInheritedUnderline(units, selStart, selEnd, deletedUnderline);
-    const newUnits: ScoreUnit[] = acceptedChars.map((n) => ({
+    const newUnits: ScoreUnit[] = acceptedChars.map((n, idx) => ({
       n,
       u: inheritedU,
       oct: '',
       syl: '',
+      ...(idx === 0 && pendingSplit && inheritedU > 0 ? { brk: true } : {}),
     }));
 
     const next = deepClone(units);
@@ -311,6 +351,7 @@ export function SwaraFreeTextEditor({
     const nextPos = selStart + newUnits.length;
     onChange(next);
     setDeletedUnderline(null);
+    setPendingSplit(false);
     setAnchor(nextPos);
     setFocusPos(nextPos);
   }
@@ -449,7 +490,9 @@ export function SwaraFreeTextEditor({
         deleteForward();
         return;
       case ' ':
+      case '/':
         e.preventDefault();
+        applySplitOrJoinUnderline();
         return;
       case '0':
       case '1':
@@ -895,6 +938,20 @@ export function SwaraFreeTextEditor({
               >
                 <RemoveFormatting size={12} />
               </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={applySplitOrJoinUnderline}
+                title="Split or join underline subgroups (/ or Space inside underlined notes) — highlight a subgroup to isolate it, or place caret between two underlined notes"
+                className={`flex items-center gap-1 px-2 py-1 rounded-xs text-[11px] font-medium transition-colors cursor-pointer ${
+                  pendingSplit
+                    ? 'bg-[#A9762F] text-white'
+                    : 'text-[#2A2420] dark:text-[#EFEAE0] hover:bg-[#1F4B4C] dark:hover:bg-[#276466] hover:text-white'
+                }`}
+              >
+                <SplitSquareHorizontal size={12} />
+                <span>{pendingSplit ? 'New group…' : 'Split'}</span>
+              </button>
             </div>
 
             <div className="flex items-center gap-0.5 bg-[#FAF5EA] dark:bg-[#25221D] border border-[#E4D9C2] dark:border-[#36312A] rounded-md p-0.5">
@@ -1070,8 +1127,8 @@ export function SwaraFreeTextEditor({
                             : 'px-0.5'
                       }`}
                     >
-                      <div className="flex items-end min-h-[28px]">
-                        {isEmptyMissing ? (
+                      {isEmptyMissing ? (
+                        <div className="flex items-end min-h-[28px]">
                           <span
                             style={{ minWidth: `${Math.max(28, (cell.expected ?? 1) * 24)}px` }}
                             className={`inline-flex items-center justify-center text-[10px] font-mono italic leading-6 select-none ${
@@ -1082,13 +1139,35 @@ export function SwaraFreeTextEditor({
                           >
                             ···
                           </span>
-                        ) : (
-                          runs.map((run, ri) => renderSwaraRun(run, ri))
-                        )}
-                        {caretAtEndBelongsInRow && ci === lastNonEmptyGlobalIdx && renderCaret(units.length)}
-                      </div>
-
-                      {!isEmptyMissing && renderSahityaRow(cell.units)}
+                          {caretAtEndBelongsInRow && ci === lastNonEmptyGlobalIdx && renderCaret(units.length)}
+                        </div>
+                      ) : (
+                        <div className="flex items-start">
+                          {runs.map((run, ri) => {
+                            const isSplitSubgroup =
+                              ri > 0 &&
+                              run[0].unit.u > 0 &&
+                              Boolean(run[0].unit.brk) &&
+                              runs[ri - 1][0].unit.u === run[0].unit.u;
+                            const isLastRunInCell = ri === runs.length - 1;
+                            return (
+                              <div
+                                key={ri}
+                                className={`flex flex-col items-stretch ${isSplitSubgroup ? 'ml-[7px]' : ''}`}
+                              >
+                                <div className="flex items-end min-h-[28px]">
+                                  {renderSwaraRun(run, ri)}
+                                  {isLastRunInCell &&
+                                    caretAtEndBelongsInRow &&
+                                    ci === lastNonEmptyGlobalIdx &&
+                                    renderCaret(units.length)}
+                                </div>
+                                {renderSahityaRow(run)}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
 
                       {isBad && cell.expected != null && (
                         <span className="text-[9px] font-mono text-[#A63A3A] dark:text-[#F49B9B] text-center leading-tight mt-0.5 select-none">
@@ -1137,7 +1216,7 @@ export function SwaraFreeTextEditor({
 
       <div className="text-[10px] text-[#8A7A5C] dark:text-[#9E9281] flex flex-wrap gap-x-3 gap-y-0.5 px-0.5">
         <span>
-          <strong>Swaras:</strong> type <code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">s r g m p d n ,</code> · drag/<code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">Shift+←/→</code> + <code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">Ctrl+U</code> / <code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">↑↓</code>
+          <strong>Swaras:</strong> type <code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">s r g m p d n ,</code> · drag/<code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">Shift+←/→</code> + <code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">Ctrl+U</code> / <code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">↑↓</code> · <code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">/</code> or <code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">Space</code> split underline group
         </span>
         <span>
           <strong>Sāhitya:</strong> click under any note · <code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">Space</code>/<code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">-</code> next note · <code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">Enter</code> next swara · drag or <code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">Alt+←/→</code> nudge · <code className="font-mono text-[#5B5044] dark:text-[#C6BCAE]">Alt+Shift+←/→</code> ripple

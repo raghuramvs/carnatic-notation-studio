@@ -30,6 +30,7 @@ interface UnitEditorProps {
   cellIndex: number;
   unitIndex: number;
   canRemove: boolean;
+  canSplitUnderline?: boolean;
   onChange: (next: ScoreUnit) => void;
   onRemove: () => void;
   onInsertAfter: () => void;
@@ -44,6 +45,7 @@ export function UnitEditor({
   cellIndex,
   unitIndex,
   canRemove,
+  canSplitUnderline = false,
   onChange,
   onRemove,
   onInsertAfter,
@@ -223,24 +225,50 @@ export function UnitEditor({
         ))}
       </div>
 
-      <button
-        type="button"
-        tabIndex={-1}
-        onClick={() =>
-          onChange({
-            ...unit,
-            u: UL_ORDER[(UL_ORDER.indexOf(unit.u) + 1) % UL_ORDER.length],
-          })
-        }
-        title="Click or press 0–3 to set underline speed"
-        className={`text-[9px] px-1 py-0.5 rounded-xs w-full text-center cursor-pointer transition-colors ${
-          unit.u === 0
-            ? 'bg-[#F1E9D6] dark:bg-[#2B2722] text-[#8A7A5C] dark:text-[#9E9281] hover:bg-[#E4D9C2] dark:hover:bg-[#38332C]'
-            : 'bg-[#1F4B4C]/12 dark:bg-[#58B4B6]/20 text-[#1F4B4C] dark:text-[#66C2C4] font-semibold hover:bg-[#1F4B4C]/20 dark:hover:bg-[#58B4B6]/30'
-        }`}
-      >
-        {unit.u === 0 ? '1×' : `${DUR[unit.u]}×`}
-      </button>
+      <div className="flex items-center gap-0.5 w-full">
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={() => {
+            const nextU = UL_ORDER[(UL_ORDER.indexOf(unit.u) + 1) % UL_ORDER.length];
+            const nextUnit: ScoreUnit = { ...unit, u: nextU };
+            if (nextU === 0) delete nextUnit.brk;
+            onChange(nextUnit);
+          }}
+          title="Click or press 0–3 to set underline speed"
+          className={`text-[9px] px-1 py-0.5 rounded-xs flex-1 text-center cursor-pointer transition-colors ${
+            unit.u === 0
+              ? 'bg-[#F1E9D6] dark:bg-[#2B2722] text-[#8A7A5C] dark:text-[#9E9281] hover:bg-[#E4D9C2] dark:hover:bg-[#38332C]'
+              : 'bg-[#1F4B4C]/12 dark:bg-[#58B4B6]/20 text-[#1F4B4C] dark:text-[#66C2C4] font-semibold hover:bg-[#1F4B4C]/20 dark:hover:bg-[#58B4B6]/30'
+          }`}
+        >
+          {unit.u === 0 ? '1×' : `${DUR[unit.u]}×`}
+        </button>
+        {canSplitUnderline && (
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() => {
+              const nextUnit: ScoreUnit = { ...unit };
+              if (nextUnit.brk) delete nextUnit.brk;
+              else nextUnit.brk = true;
+              onChange(nextUnit);
+            }}
+            title={
+              unit.brk
+                ? 'Underline split before this note — click to rejoin group'
+                : 'Split underline group before this note'
+            }
+            className={`text-[9px] px-1 py-0.5 rounded-xs leading-none cursor-pointer transition-colors ${
+              unit.brk
+                ? 'bg-[#A9762F] text-white font-semibold'
+                : 'bg-[#F1E9D6] dark:bg-[#2B2722] text-[#8A7A5C] dark:text-[#9E9281] hover:bg-[#E4D9C2] dark:hover:bg-[#38332C]'
+            }`}
+          >
+            |
+          </button>
+        )}
+      </div>
 
       <input
         data-nav={sylAttr}

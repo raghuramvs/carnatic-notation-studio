@@ -103,6 +103,7 @@ export function CellEditor({
             cellIndex={cellIndex}
             unitIndex={ui}
             canRemove={cell.length > 1}
+            canSplitUnderline={ui > 0 && unit.u > 0 && cell[ui - 1].u === unit.u}
             onChange={(next) => updateUnit(ui, next)}
             onRemove={() => removeUnit(ui)}
             onInsertAfter={() => insertAfter(ui)}

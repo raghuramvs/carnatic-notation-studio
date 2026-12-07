@@ -205,7 +205,8 @@ export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: Diacritic
             <kbd className="font-mono bg-[#F6F0E2] dark:bg-[#2E2A24] px-1 rounded">Ctrl+U</kbd> underline
           </span>
           <span>
-            <kbd className="font-mono bg-[#F6F0E2] dark:bg-[#2E2A24] px-1 rounded">0 1 2 3</kbd> underline speed
+            <kbd className="font-mono bg-[#F6F0E2] dark:bg-[#2E2A24] px-1 rounded">0 1 2 3</kbd> underline speed ·{' '}
+            <kbd className="font-mono bg-[#F6F0E2] dark:bg-[#2E2A24] px-1 rounded">/ or Space</kbd> split underline group
           </span>
           <span>
             <kbd className="font-mono bg-[#F6F0E2] dark:bg-[#2E2A24] px-1 rounded">↑ ↓</kbd> mandra / madhya / tāra

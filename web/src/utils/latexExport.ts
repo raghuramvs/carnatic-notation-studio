@@ -175,7 +175,9 @@ function renderRow(
     const runs: ScoreUnit[][] = [];
     let cur: ScoreUnit[] = [cell[0]];
     for (let i = 1; i < cell.length; i++) {
-      if (cell[i].u === cur[cur.length - 1].u) {
+      const sameSpeed = cell[i].u === cur[cur.length - 1].u;
+      const hasSplit = cell[i].u > 0 && Boolean(cell[i].brk);
+      if (sameSpeed && !hasSplit) {
         cur.push(cell[i]);
       } else {
         runs.push(cur);
@@ -184,7 +186,12 @@ function renderRow(
     }
     runs.push(cur);
 
-    for (const run of runs) {
+    runs.forEach((run, ri) => {
+      const isSplitSubgroup =
+        ri > 0 && run[0].u > 0 && Boolean(run[0].brk) && runs[ri - 1][0].u === run[0].u;
+      if (isSplitSubgroup) {
+        out.push('\\,');
+      }
       if (sahitya) {
         out.push(
           run
@@ -204,7 +211,7 @@ function renderRow(
           out.push(`\\uuline{${inner}}`);
         }
       }
-    }
+    });
   });
 
   if (endBar === 'double') out.push('\\dpipe');

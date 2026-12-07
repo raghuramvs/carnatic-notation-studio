@@ -241,12 +241,16 @@ export function parseScoreJson(rawText: string): CarnaticScore {
         const rawU = Number(u?.u ?? 0);
         const uLevel: UnderlineLevel = rawU === 1 || rawU === 2 || rawU === 3 ? rawU : 0;
         const oct = u?.oct === '.' || u?.oct === "'" ? u.oct : '';
-        return {
+        const unit: ScoreUnit = {
           n: typeof u?.n === 'string' && u.n.length > 0 ? u.n : ',',
           u: uLevel,
           oct,
           syl: typeof u?.syl === 'string' ? u.syl : '',
         };
+        if (u?.brk === true && uLevel > 0) {
+          unit.brk = true;
+        }
+        return unit;
       });
     });
 

@@ -112,12 +112,16 @@ export function flattenBlockForFreeText(
     const expanded = expandRestsInCell(cell, expected);
     for (const u of expanded) {
       const cleaned = sanitizeFreeTextNote(u.n);
-      units.push({
+      const flatUnit: ScoreUnit = {
         n: cleaned,
         u: u.u,
         oct: cleaned === ',' ? '' : u.oct,
         syl: u.syl,
-      });
+      };
+      if (u.brk && u.u > 0) {
+        flatUnit.brk = true;
+      }
+      units.push(flatUnit);
     }
   });
   return units;
@@ -410,6 +414,9 @@ export function adjustUnderlinesInRange(
   for (let i = Math.max(0, start); i < Math.min(next.length, end); i++) {
     const clamped = Math.max(0, Math.min(3, next[i].u + delta)) as UnderlineLevel;
     next[i].u = clamped;
+    if (clamped === 0) {
+      delete next[i].brk;
+    }
   }
   return next;
 }
@@ -423,6 +430,72 @@ export function setUnderlineInRange(
   const next = deepClone(units);
   for (let i = Math.max(0, start); i < Math.min(next.length, end); i++) {
     next[i].u = level;
+    if (level === 0) {
+      delete next[i].brk;
+    }
+  }
+  return next;
+}
+
+/**
+ * Toggles an underline subgroup break immediately before `index`.
+ * Valid when `units[index]` and `units[index - 1]` share the same non-zero underline level.
+ */
+export function toggleUnderlineBreakAt(units: ScoreUnit[], index: number): ScoreUnit[] {
+  if (index <= 0 || index >= units.length) return units;
+  const cur = units[index];
+  const prev = units[index - 1];
+  if (cur.u === 0 || prev.u !== cur.u) return units;
+
+  const next = deepClone(units);
+  if (next[index].brk) {
+    delete next[index].brk;
+  } else {
+    next[index].brk = true;
+  }
+  return next;
+}
+
+/**
+ * Splits or joins underline subgroups across a highlighted range `[start, end)`:
+ * - If any internal break already exists within `(start, end)` between same-speed
+ *   underlined notes, joins them by clearing those internal breaks.
+ * - Otherwise, isolates `[start, end)` as its own distinct underlined subgroup by
+ *   placing breaks at `start` and `end` wherever adjacent notes share the same speed.
+ */
+export function splitOrJoinUnderlineRange(
+  units: ScoreUnit[],
+  start: number,
+  end: number,
+): ScoreUnit[] {
+  const s = Math.max(0, start);
+  const e = Math.min(units.length, end);
+  if (e <= s) return units;
+
+  const next = deepClone(units);
+
+  // Check if there are internal breaks to join inside (s, e)
+  let hasInternalBreak = false;
+  for (let i = s + 1; i < e; i++) {
+    if (next[i].brk && next[i].u > 0 && next[i - 1].u === next[i].u) {
+      hasInternalBreak = true;
+      break;
+    }
+  }
+
+  if (hasInternalBreak) {
+    for (let i = s + 1; i < e; i++) {
+      delete next[i].brk;
+    }
+    return next;
+  }
+
+  // Otherwise isolate [s, e) as its own subgroup
+  if (s > 0 && next[s].u > 0 && next[s - 1].u === next[s].u) {
+    next[s].brk = true;
+  }
+  if (e < next.length && next[e].u > 0 && next[e - 1].u === next[e].u) {
+    next[e].brk = true;
   }
   return next;
 }

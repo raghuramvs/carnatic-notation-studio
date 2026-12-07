@@ -17,6 +17,8 @@ export interface ScoreUnit {
   oct: OctaveMark;
   /** Sāhitya syllable aligned beneath this note, or "" */
   syl: string;
+  /** Optional underline-group break immediately before this note (splits same-speed fast passages into distinct subgroups) */
+  brk?: boolean;
 }
 
 export type ScoreCell = ScoreUnit[];

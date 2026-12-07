@@ -37,7 +37,10 @@ function groupByUnderline(cell: ScoreCell): ScoreUnit[][] {
   const runs: ScoreUnit[][] = [];
   let current: ScoreUnit[] = [cell[0]];
   for (let i = 1; i < cell.length; i++) {
-    if (cell[i].u === current[current.length - 1].u) {
+    const prev = current[current.length - 1];
+    const sameSpeed = cell[i].u === prev.u;
+    const hasSplit = cell[i].u > 0 && Boolean(cell[i].brk);
+    if (sameSpeed && !hasSplit) {
       current.push(cell[i]);
     } else {
       runs.push(current);
@@ -135,94 +138,103 @@ export function TypesetRow({
                       {isCycleBar ? '‖' : '|'}
                     </span>
                   )}
-                  <div className="flex flex-col items-stretch">
-                    {/* Swara row with continuous underline runs (contracted long vowels in Kannada/Devanagari) */}
-                    <div className="flex items-end min-h-[31px] pt-[6px]">
-                      {runs.map((run, ri) => {
-                        const displayTokens = buildCellDisplayTokens(run, sahityaScript);
-                        const isIndic = isIndicSwaraScript(sahityaScript);
-                        const hasUnderline = run[0].u > 0;
-                        return (
-                          <div
-                            key={ri}
-                            style={underlineDecoration(run[0].u)}
-                            className={`flex items-center pb-[4px] ${
-                              hasUnderline ? 'swara-underline' : ''
-                            }`}
-                          >
+                  <div className="flex items-start">
+                    {runs.map((run, ri) => {
+                      const displayTokens = buildCellDisplayTokens(run, sahityaScript);
+                      const isIndic = isIndicSwaraScript(sahityaScript);
+                      const hasUnderline = run[0].u > 0;
+                      const isSplitSubgroup =
+                        ri > 0 &&
+                        run[0].u > 0 &&
+                        Boolean(run[0].brk) &&
+                        runs[ri - 1][0].u === run[0].u;
+                      return (
+                        <div
+                          key={ri}
+                          className={`flex flex-col items-stretch ${isSplitSubgroup ? 'ml-[6px]' : ''}`}
+                        >
+                          {/* Swara row with continuous underline per subgroup */}
+                          <div className="flex items-end min-h-[31px] pt-[6px]">
+                            <div
+                              style={underlineDecoration(run[0].u)}
+                              className={`flex items-center pb-[4px] ${
+                                hasUnderline ? 'swara-underline' : ''
+                              }`}
+                            >
+                              {displayTokens.map((tok, ti) => {
+                                const u = tok.primary;
+                                const width = tok.items.reduce(
+                                  (sum, item) => sum + Math.max(18, (DUR[item.u] ?? 1) * aksharaPx),
+                                  0,
+                                );
+                                const isUnresolved = u.n.trim() === '?';
+                                return (
+                                  <span
+                                    key={ti}
+                                    style={{ width: `${width}px` }}
+                                    className={`relative inline-flex items-center justify-center text-[13px] leading-5 whitespace-nowrap ${getSwaraFontClass(
+                                      sahityaScript,
+                                    )} ${
+                                      isUnresolved
+                                        ? 'text-[#B23A3A] dark:text-[#F49B9B] font-semibold'
+                                        : 'text-[#2A2420] dark:text-[#EFEAE0]'
+                                    }`}
+                                  >
+                                    {u.oct === "'" && (
+                                      <svg
+                                        aria-hidden="true"
+                                        width="4"
+                                        height="4"
+                                        viewBox="0 0 4 4"
+                                        className={`absolute ${
+                                          isIndic ? '-top-[5px]' : '-top-[4px]'
+                                        } left-1/2 -translate-x-1/2 overflow-visible`}
+                                      >
+                                        <circle cx="2" cy="2" r="1.75" fill="currentColor" />
+                                      </svg>
+                                    )}
+                                    <span>{tok.text}</span>
+                                    {u.oct === '.' && (
+                                      <svg
+                                        aria-hidden="true"
+                                        width="4"
+                                        height="4"
+                                        viewBox="0 0 4 4"
+                                        className="absolute -bottom-[3px] left-1/2 -translate-x-1/2 overflow-visible"
+                                      >
+                                        <circle cx="2" cy="2" r="1.75" fill="currentColor" />
+                                      </svg>
+                                    )}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {/* Sahitya row locked to identical subgroup widths & matched font size */}
+                          <div className="flex items-start mt-1 min-h-[20px]">
                             {displayTokens.map((tok, ti) => {
                               const u = tok.primary;
                               const width = tok.items.reduce(
                                 (sum, item) => sum + Math.max(18, (DUR[item.u] ?? 1) * aksharaPx),
                                 0,
                               );
-                              const isUnresolved = u.n.trim() === '?';
                               return (
                                 <span
                                   key={ti}
                                   style={{ width: `${width}px` }}
-                                  className={`relative inline-flex items-center justify-center text-[13px] leading-5 whitespace-nowrap ${getSwaraFontClass(
+                                  className={`inline-block text-center text-[13px] leading-5 text-[#4A4138] dark:text-[#C6BCAE] whitespace-nowrap ${getSahityaFontClass(
                                     sahityaScript,
-                                  )} ${
-                                    isUnresolved
-                                      ? 'text-[#B23A3A] dark:text-[#F49B9B] font-semibold'
-                                      : 'text-[#2A2420] dark:text-[#EFEAE0]'
-                                  }`}
+                                  )}`}
                                 >
-                                  {u.oct === "'" && (
-                                    <svg
-                                      aria-hidden="true"
-                                      width="4"
-                                      height="4"
-                                      viewBox="0 0 4 4"
-                                      className={`absolute ${
-                                        isIndic ? '-top-[5px]' : '-top-[4px]'
-                                      } left-1/2 -translate-x-1/2 overflow-visible`}
-                                    >
-                                      <circle cx="2" cy="2" r="1.75" fill="currentColor" />
-                                    </svg>
-                                  )}
-                                  <span>{tok.text}</span>
-                                  {u.oct === '.' && (
-                                    <svg
-                                      aria-hidden="true"
-                                      width="4"
-                                      height="4"
-                                      viewBox="0 0 4 4"
-                                      className="absolute -bottom-[3px] left-1/2 -translate-x-1/2 overflow-visible"
-                                    >
-                                      <circle cx="2" cy="2" r="1.75" fill="currentColor" />
-                                    </svg>
-                                  )}
+                                  {u.syl ? formatSahityaForScript(u.syl, sahityaScript) : '\u00A0'}
                                 </span>
                               );
                             })}
                           </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Sahitya row locked to identical duration widths & matched font size */}
-                    <div className="flex items-start mt-1 min-h-[20px]">
-                      {buildCellDisplayTokens(cell, sahityaScript).map((tok, ti) => {
-                        const u = tok.primary;
-                        const width = tok.items.reduce(
-                          (sum, item) => sum + Math.max(18, (DUR[item.u] ?? 1) * aksharaPx),
-                          0,
-                        );
-                        return (
-                          <span
-                            key={ti}
-                            style={{ width: `${width}px` }}
-                            className={`inline-block text-center text-[13px] leading-5 text-[#4A4138] dark:text-[#C6BCAE] whitespace-nowrap ${getSahityaFontClass(
-                              sahityaScript,
-                            )}`}
-                          >
-                            {u.syl ? formatSahityaForScript(u.syl, sahityaScript) : '\u00A0'}
-                          </span>
-                        );
-                      })}
-                    </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </React.Fragment>
               );

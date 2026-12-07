@@ -37,6 +37,7 @@ import {
   DriveAuthError,
   ensureRootFolder,
   getDefaultDriveFolderName,
+  listProjectPdfs,
   listProjects,
   openProject,
   renameProject,
@@ -659,6 +660,7 @@ export default function App() {
             <FullScoreView
               score={score}
               projectName={currentProjectName}
+              rootFolderName={rootFolderName}
               sahityaScript={sahityaScript}
               canSaveToDrive={!session.isDevDemo}
               onChangeSahityaScript={setSahityaScript}
@@ -669,11 +671,26 @@ export default function App() {
                   'application/x-tex',
                 )
               }
-              onSavePdfToDrive={async (pdfBlob, filename) => {
+              onListProjectPdfs={async () => {
+                try {
+                  return await listProjectPdfs(session.accessToken, {
+                    project: activeProject,
+                    rootFolderName,
+                  });
+                } catch (err) {
+                  if (err instanceof DriveAuthError) {
+                    setSaveStatus('auth-expired');
+                    setSaveError(err.message);
+                  }
+                  throw err;
+                }
+              }}
+              onSavePdfToDrive={async (pdfBlob, filename, existingFileId) => {
                 try {
                   return await savePdfToDrive(session.accessToken, pdfBlob, filename, {
                     project: activeProject,
                     rootFolderName,
+                    existingFileId,
                   });
                 } catch (err) {
                   if (err instanceof DriveAuthError) {
