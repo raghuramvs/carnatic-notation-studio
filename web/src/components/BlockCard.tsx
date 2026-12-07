@@ -11,6 +11,7 @@ import {
 import type { ScoreBlock, ScoreCell } from '../types/score';
 import { deepClone, scaffoldCell } from '../utils/scoreMath';
 import { computeTalaLayout } from '../utils/talaLayout';
+import type { SahityaScript } from '../utils/transliteration';
 import { CellEditor } from './CellEditor';
 import { TypesetRow } from './TypesetRow';
 
@@ -21,6 +22,7 @@ interface BlockCardProps {
   pattern: number[] | null;
   cyclesPerLine?: number;
   allowedSwaras: Set<string> | null;
+  sahityaScript?: SahityaScript;
   onChange: (nextBlock: ScoreBlock) => void;
   onDuplicate: () => void;
   onMove: (delta: -1 | 1) => void;
@@ -35,6 +37,7 @@ export function BlockCard({
   pattern,
   cyclesPerLine,
   allowedSwaras,
+  sahityaScript = 'iso',
   onChange,
   onDuplicate,
   onMove,
@@ -193,6 +196,7 @@ export function BlockCard({
             cells={block.cells}
             pattern={pattern}
             cyclesPerLine={cyclesPerLine}
+            sahityaScript={sahityaScript}
             closeBar={block.close_bar}
             trailingNote={block.trailing_note}
           />
@@ -206,6 +210,7 @@ export function BlockCard({
                 cell={cell}
                 expected={isBridge ? null : (layout.linePattern[ci] ?? null)}
                 allowedSwaras={allowedSwaras}
+                sahityaScript={sahityaScript}
                 blockIndex={index}
                 cellIndex={ci}
                 canRemoveCell={block.cells.length > 1}
@@ -233,6 +238,7 @@ export function BlockCard({
               cells={block.cells}
               pattern={pattern}
               cyclesPerLine={cyclesPerLine}
+              sahityaScript={sahityaScript}
               closeBar={block.close_bar}
               trailingNote={block.trailing_note}
             />

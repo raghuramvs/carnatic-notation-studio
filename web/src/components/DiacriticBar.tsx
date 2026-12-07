@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, HelpCircle } from 'lucide-react';
 import { IAST_LOWER, IAST_UPPER } from '../data/presets';
+import { HK_REFERENCE_PAIRS, type SahityaScript } from '../utils/transliteration';
+
+interface DiacriticBarProps {
+  sahityaScript: SahityaScript;
+  onChangeSahityaScript: (script: SahityaScript) => void;
+}
 
 /**
- * Compact sticky bar that inserts IAST diacritics directly into whichever
- * text input / textarea currently has (or last had) focus, without losing
- * caret position. Also toggles a concise keyboard-shortcut reference.
+ * Floating sticky bar pinned right below the top toolbar so IAST diacritics
+ * and the ISO 15919 <-> Extended Harvard-Kyoto sāhitya toggle stay visible
+ * no matter how far down the score you scroll.
  */
-export function DiacriticBar() {
+export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: DiacriticBarProps) {
   const [upper, setUpper] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const lastTargetRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
@@ -35,7 +41,6 @@ export function DiacriticBar() {
     const end = el.selectionEnd ?? el.value.length;
     const nextValue = el.value.slice(0, start) + char + el.value.slice(end);
 
-    // Invoke React's tracked native value setter so controlled inputs receive onChange
     const proto =
       el instanceof HTMLTextAreaElement
         ? HTMLTextAreaElement.prototype
@@ -54,40 +59,101 @@ export function DiacriticBar() {
   const chars = upper ? IAST_UPPER : IAST_LOWER;
 
   return (
-    <div className="no-print bg-[#FBF7EC] dark:bg-[#1B1916] border-b border-[#E4D9C2] dark:border-[#342F29] px-4 py-1.5 flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8A7A5C] dark:text-[#9E9281] mr-1">
-          IAST
-        </span>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => setUpper((u) => !u)}
-          className="px-1.5 py-0.5 text-[10px] font-mono rounded border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#25221D] text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] cursor-pointer"
-          title="Toggle uppercase / lowercase IAST diacritics"
-        >
-          {upper ? 'ABC' : 'abc'}
-        </button>
-
-        <div className="flex flex-wrap items-center gap-1">
-          {chars.map((ch) => (
+    <div className="no-print sticky top-[57px] z-10 bg-[#FBF7EC]/95 dark:bg-[#1B1916]/95 backdrop-blur border-b border-[#E4D9C2] dark:border-[#342F29] shadow-xs px-4 py-1.5 flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        {/* Invertible Sāhitya Script Toggle: ISO 15919 <-> Extended Harvard-Kyoto */}
+        <div className="flex items-center gap-1.5 pr-2 border-r border-[#E4D9C2] dark:border-[#342F29]">
+          <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8A7A5C] dark:text-[#9E9281]">
+            Sāhitya
+          </span>
+          <div
+            className="flex items-center rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] p-0.5 text-[11px]"
+            role="group"
+            aria-label="Sāhitya transliteration mode"
+          >
             <button
-              key={ch}
               type="button"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => insertChar(ch)}
-              className="w-6 h-6 rounded text-xs font-serif bg-white dark:bg-[#25221D] border border-[#E4D9C2] dark:border-[#38332C] text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:bg-[#1F4B4C] dark:hover:bg-[#276466] hover:text-white transition-colors flex items-center justify-center cursor-pointer"
-              title={`Insert ${ch} into active field`}
+              onClick={() => onChangeSahityaScript('iso')}
+              title="Display and edit sāhitya in ISO 15919 (IAST with diacritics)"
+              className={`px-2 py-0.5 rounded-xs font-medium transition-colors cursor-pointer ${
+                sahityaScript === 'iso'
+                  ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
+                  : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
+              }`}
             >
-              {ch}
+              ISO 15919
             </button>
-          ))}
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => onChangeSahityaScript('hk')}
+              title="Display and edit sāhitya in invertible Extended Harvard-Kyoto ASCII (A=ā, E=ē, O=ō, L=ḷ, T=ṭ, D=ḍ, N=ṇ, z=ś, S=ṣ…)"
+              className={`px-2 py-0.5 rounded-xs font-medium transition-colors cursor-pointer ${
+                sahityaScript === 'hk'
+                  ? 'bg-[#A9762F] text-white'
+                  : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#A9762F] dark:hover:text-[#D9A24E]'
+              }`}
+            >
+              Harvard-Kyoto
+            </button>
+          </div>
         </div>
+
+        {/* Mode-specific helper strip: IAST click-buttons OR Extended HK key */}
+        {sahityaScript === 'iso' ? (
+          <div className="flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setUpper((u) => !u)}
+              className="px-1.5 py-0.5 text-[10px] font-mono rounded border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#25221D] text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] cursor-pointer mr-0.5"
+              title="Toggle uppercase / lowercase ISO 15919 diacritics"
+            >
+              {upper ? 'ABC' : 'abc'}
+            </button>
+
+            {chars.map((ch) => (
+              <button
+                key={ch}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => insertChar(ch)}
+                className="w-6 h-6 rounded text-xs font-serif bg-white dark:bg-[#25221D] border border-[#E4D9C2] dark:border-[#38332C] text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:bg-[#1F4B4C] dark:hover:bg-[#276466] hover:text-white transition-colors flex items-center justify-center cursor-pointer"
+                title={`Insert ${ch} into active field`}
+              >
+                {ch}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[10px] text-[#7A5016] dark:text-[#D9A24E] font-medium mr-0.5">
+              Ext-HK:
+            </span>
+            {HK_REFERENCE_PAIRS.map(([hk, iso]) => (
+              <button
+                key={hk}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => insertChar(hk)}
+                title={`Type "${hk}" for "${iso}" (click to insert)`}
+                className="px-1.5 py-0.5 rounded text-[11px] bg-white dark:bg-[#25221D] border border-[#E4D9C2] dark:border-[#38332C] text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#A9762F] dark:hover:border-[#D9A24E] cursor-pointer flex items-center gap-0.5"
+              >
+                <span className="font-mono font-semibold text-[#A9762F] dark:text-[#D9A24E]">
+                  {hk}
+                </span>
+                <span className="text-[9px] text-[#A09175]">=</span>
+                <span className="font-serif">{iso}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         <button
           type="button"
           onClick={() => setShowShortcuts((s) => !s)}
-          className="ml-auto flex items-center gap-1 text-[11px] text-[#7A6A4E] dark:text-[#A39684] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
+          className="ml-auto flex items-center gap-1 text-[11px] text-[#7A6A4E] dark:text-[#A39684] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer shrink-0"
         >
           <Keyboard size={13} />
           <span>Shortcuts</span>

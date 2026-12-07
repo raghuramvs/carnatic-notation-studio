@@ -1,12 +1,14 @@
 import { Plus, CheckCircle2, AlertTriangle, HelpCircle } from 'lucide-react';
 import type { ScoreCell, ScoreUnit } from '../types/score';
 import { blankUnit, cellDuration, deepClone } from '../utils/scoreMath';
+import type { SahityaScript } from '../utils/transliteration';
 import { UnitEditor } from './UnitEditor';
 
 interface CellEditorProps {
   cell: ScoreCell;
   expected: number | null;
   allowedSwaras: Set<string> | null;
+  sahityaScript?: SahityaScript;
   blockIndex: number;
   cellIndex: number;
   canRemoveCell: boolean;
@@ -40,6 +42,7 @@ export function CellEditor({
   cell,
   expected,
   allowedSwaras,
+  sahityaScript = 'iso',
   blockIndex,
   cellIndex,
   canRemoveCell,
@@ -95,6 +98,7 @@ export function CellEditor({
             key={ui}
             unit={unit}
             allowedSwaras={allowedSwaras}
+            sahityaScript={sahityaScript}
             blockIndex={blockIndex}
             cellIndex={cellIndex}
             unitIndex={ui}

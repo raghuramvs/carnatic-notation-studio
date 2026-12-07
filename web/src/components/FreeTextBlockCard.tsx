@@ -20,6 +20,11 @@ import {
   setUnitSyllable,
   syllabifySahitya,
 } from '../utils/sahityaAlign';
+import {
+  formatSahityaForScript,
+  parseSahityaFromScript,
+  type SahityaScript,
+} from '../utils/transliteration';
 import { SwaraFreeTextEditor } from './SwaraFreeTextEditor';
 import { TypesetRow } from './TypesetRow';
 
@@ -31,6 +36,7 @@ interface FreeTextBlockCardProps {
   cyclesPerLine?: number;
   allowedSwaras: Set<string> | null;
   sahityaHeader?: SahityaSection[];
+  sahityaScript?: SahityaScript;
   onChange: (nextBlock: ScoreBlock) => void;
   onDuplicate: () => void;
   onMove: (delta: -1 | 1) => void;
@@ -46,6 +52,7 @@ export function FreeTextBlockCard({
   cyclesPerLine,
   allowedSwaras,
   sahityaHeader = [],
+  sahityaScript = 'iso',
   onChange,
   onDuplicate,
   onMove,
@@ -232,6 +239,7 @@ export function FreeTextBlockCard({
             cells={block.cells}
             pattern={pattern}
             cyclesPerLine={cyclesPerLine}
+            sahityaScript={sahityaScript}
             closeBar={block.close_bar}
             trailingNote={block.trailing_note}
           />
@@ -245,6 +253,7 @@ export function FreeTextBlockCard({
             cyclesPerLine={cyclesPerLine}
             isBridge={isBridge}
             allowedSwaras={allowedSwaras}
+            sahityaScript={sahityaScript}
             pendingSyllable={pendingSyllable}
             onPlaceSyllable={handlePlaceSyllable}
             onChange={commitUnits}
@@ -306,12 +315,14 @@ export function FreeTextBlockCard({
                           setPlaceIdx(0);
                         }}
                         className="text-[11px] font-serif italic px-2 py-0.5 rounded-full bg-white dark:bg-[#25221D] border border-[#D8CBAE] dark:border-[#453E36] text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#A9762F] dark:hover:border-[#D9A24E] hover:text-[#7A5016] dark:hover:text-[#F0BE66] cursor-pointer"
-                        title={`Load "${hl.text}" and start Tap-to-Place`}
+                        title={`Load "${formatSahityaForScript(hl.text, sahityaScript)}" and start Tap-to-Place`}
                       >
                         <span className="not-italic font-sans text-[9px] uppercase text-[#8A7A5C] dark:text-[#9E9281] mr-1">
                           {hl.label}:
                         </span>
-                        {hl.text}
+                        <span className={sahityaScript === 'hk' ? 'font-mono not-italic' : ''}>
+                          {formatSahityaForScript(hl.text, sahityaScript)}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -319,13 +330,19 @@ export function FreeTextBlockCard({
 
                 <div className="flex flex-wrap items-center gap-2">
                   <input
-                    value={lyricDraft}
+                    value={formatSahityaForScript(lyricDraft, sahityaScript)}
                     onChange={(e) => {
-                      setLyricDraft(e.target.value);
+                      setLyricDraft(parseSahityaFromScript(e.target.value, sahityaScript));
                       if (placeIdx !== null) setPlaceIdx(0);
                     }}
-                    placeholder="Type or paste lyrics (e.g. sadāśiva ninnē or sa-dā-śi-va)…"
-                    className="flex-1 min-w-[200px] px-2.5 py-1.5 text-sm italic font-serif bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#D8CBAE] dark:border-[#453E36] rounded-md focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
+                    placeholder={
+                      sahityaScript === 'hk'
+                        ? 'Type or paste Extended HK lyrics (e.g. sadAziva ninnE or sa-dA-zi-va)…'
+                        : 'Type or paste lyrics (e.g. sadāśiva ninnē or sa-dā-śi-va)…'
+                    }
+                    className={`flex-1 min-w-[200px] px-2.5 py-1.5 text-sm bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#D8CBAE] dark:border-[#453E36] rounded-md focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${
+                      sahityaScript === 'hk' ? 'font-mono text-xs' : 'italic font-serif'
+                    }`}
                   />
 
                   <button
@@ -368,7 +385,9 @@ export function FreeTextBlockCard({
                           type="button"
                           onClick={() => setPlaceIdx(si)}
                           title="Click to select this syllable for Tap-to-Place"
-                          className={`px-2 py-0.5 rounded-md text-xs italic font-serif border transition-colors cursor-pointer ${
+                          className={`px-2 py-0.5 rounded-md text-xs border transition-colors cursor-pointer ${
+                            sahityaScript === 'hk' ? 'font-mono' : 'italic font-serif'
+                          } ${
                             isCurrent
                               ? 'bg-[#A9762F] text-white border-[#A9762F] font-semibold shadow-xs'
                               : isPlaced
@@ -376,7 +395,7 @@ export function FreeTextBlockCard({
                                 : 'bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border-[#E4D9C2] dark:border-[#38332C] hover:border-[#A9762F] dark:hover:border-[#D9A24E]'
                           }`}
                         >
-                          {syl}
+                          {formatSahityaForScript(syl, sahityaScript)}
                         </button>
                       );
                     })}

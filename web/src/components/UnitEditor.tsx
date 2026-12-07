@@ -10,10 +10,16 @@ import {
   type UnderlineLevel,
 } from '../types/score';
 import { displayNoteToken, isOutOfRaga } from '../utils/scoreMath';
+import {
+  formatSahityaForScript,
+  parseSahityaFromScript,
+  type SahityaScript,
+} from '../utils/transliteration';
 
 interface UnitEditorProps {
   unit: ScoreUnit;
   allowedSwaras: Set<string> | null;
+  sahityaScript?: SahityaScript;
   blockIndex: number;
   cellIndex: number;
   unitIndex: number;
@@ -27,6 +33,7 @@ interface UnitEditorProps {
 export function UnitEditor({
   unit,
   allowedSwaras,
+  sahityaScript = 'iso',
   blockIndex,
   cellIndex,
   unitIndex,
@@ -223,12 +230,16 @@ export function UnitEditor({
 
       <input
         data-nav={sylAttr}
-        value={unit.syl}
+        value={formatSahityaForScript(unit.syl, sahityaScript)}
         onKeyDown={handleSylKeyDown}
-        onChange={(e) => onChange({ ...unit, syl: e.target.value })}
+        onChange={(e) =>
+          onChange({ ...unit, syl: parseSahityaFromScript(e.target.value, sahityaScript) })
+        }
         placeholder="—"
         aria-label="Sahitya syllable"
-        className="w-12 text-center italic text-xs font-serif bg-transparent border-b border-[#D8CBAE] dark:border-[#453E36] focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none text-[#5B5044] dark:text-[#C6BCAE] placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
+        className={`w-12 text-center text-xs bg-transparent border-b border-[#D8CBAE] dark:border-[#453E36] focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none text-[#5B5044] dark:text-[#C6BCAE] placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${
+          sahityaScript === 'hk' ? 'font-mono text-[11px]' : 'italic font-serif'
+        }`}
       />
     </div>
   );

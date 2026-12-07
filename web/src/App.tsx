@@ -24,6 +24,7 @@ import { computeTalaLayout } from './utils/talaLayout';
 import { renderScoreToLatex } from './utils/latexExport';
 import { useHistory } from './utils/useHistory';
 import { useTheme } from './utils/useTheme';
+import type { SahityaScript } from './utils/transliteration';
 import {
   loadStoredSession,
   signInWithGoogle,
@@ -90,6 +91,7 @@ export default function App() {
   } = useHistory<CarnaticScore | null>(null);
 
   const [viewMode, setViewMode] = useState<ViewMode>('freetext');
+  const [sahityaScript, setSahityaScript] = useState<SahityaScript>('iso');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -547,7 +549,12 @@ export default function App() {
         )}
 
         <main className="flex-1 min-w-0 flex flex-col">
-          {score && viewMode !== 'preview' && <DiacriticBar />}
+          {score && viewMode !== 'preview' && (
+            <DiacriticBar
+              sahityaScript={sahityaScript}
+              onChangeSahityaScript={setSahityaScript}
+            />
+          )}
 
           {infoNotice && (
             <div className="no-print mx-5 mt-4 px-3.5 py-2.5 rounded-lg bg-[#EDF5EE] dark:bg-[#1A3123] border border-[#C6DFCA] dark:border-[#2F5A3E] text-xs text-[#2B4E34] dark:text-[#7FD197] flex items-center justify-between gap-2">
@@ -653,7 +660,11 @@ export default function App() {
             />
           ) : (
             <div className="max-w-5xl w-full mx-auto px-5 py-6 flex flex-col gap-5">
-              <MetadataPanel score={score} onChange={setScore} />
+              <MetadataPanel
+                score={score}
+                sahityaScript={sahityaScript}
+                onChange={setScore}
+              />
 
               <div className="flex flex-col gap-4">
                 {score.blocks.map((block, bi) =>
@@ -667,6 +678,7 @@ export default function App() {
                       cyclesPerLine={score.cycles_per_line}
                       allowedSwaras={allowedSwaras}
                       sahityaHeader={score.sahitya}
+                      sahityaScript={sahityaScript}
                       onChange={(nb) => updateBlock(bi, nb)}
                       onDuplicate={() => duplicateBlock(bi)}
                       onMove={(d) => moveBlock(bi, d)}
@@ -682,6 +694,7 @@ export default function App() {
                       pattern={getExpectedPattern(score, block.cells.length)}
                       cyclesPerLine={score.cycles_per_line}
                       allowedSwaras={allowedSwaras}
+                      sahityaScript={sahityaScript}
                       onChange={(nb) => updateBlock(bi, nb)}
                       onDuplicate={() => duplicateBlock(bi)}
                       onMove={(d) => moveBlock(bi, d)}

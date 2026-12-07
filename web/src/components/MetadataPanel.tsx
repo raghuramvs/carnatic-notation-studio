@@ -4,13 +4,19 @@ import type { CarnaticScore, SahityaSection } from '../types/score';
 import { RAGA_PRESETS, TALA_PRESETS } from '../data/presets';
 import { deepClone, getPatternArray } from '../utils/scoreMath';
 import { computeTalaLayout } from '../utils/talaLayout';
+import {
+  formatSahityaForScript,
+  parseSahityaFromScript,
+  type SahityaScript,
+} from '../utils/transliteration';
 
 interface MetadataPanelProps {
   score: CarnaticScore;
+  sahityaScript?: SahityaScript;
   onChange: (next: CarnaticScore) => void;
 }
 
-export function MetadataPanel({ score, onChange }: MetadataPanelProps) {
+export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: MetadataPanelProps) {
   const [open, setOpen] = useState(true);
   const pattern = getPatternArray(score);
   const avartaTotal = pattern.reduce((sum, n) => sum + n, 0);
@@ -246,8 +252,15 @@ export function MetadataPanel({ score, onChange }: MetadataPanelProps) {
 
           {/* Sahitya Header Block */}
           <div className="pt-3 border-t border-[#F1E9D6] dark:border-[#2E2A24] flex flex-col gap-3">
-            <div className="text-[10px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
-              Sāhitya (running lyrics)
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[10px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
+                Sāhitya (running lyrics)
+              </div>
+              {sahityaScript === 'hk' && (
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#A9762F]/15 text-[#7A5016] dark:text-[#F0BE66]">
+                  Viewing &amp; editing in Extended Harvard-Kyoto (stored as ISO 15919)
+                </span>
+              )}
             </div>
             {sahitya.map((sec, si) => (
               <div key={si} className="flex flex-col gap-1.5">
@@ -274,14 +287,20 @@ export function MetadataPanel({ score, onChange }: MetadataPanelProps) {
                 {sec.lines.map((line, li) => (
                   <div key={li} className="flex items-center gap-2 pl-3">
                     <input
-                      value={line}
+                      value={formatSahityaForScript(line, sahityaScript)}
                       onChange={(e) => {
                         const next = deepClone(sahitya);
-                        next[si].lines[li] = e.target.value;
+                        next[si].lines[li] = parseSahityaFromScript(e.target.value, sahityaScript);
                         setSahitya(next);
                       }}
-                      placeholder="Sāhitya line…"
-                      className="flex-1 font-serif text-sm text-[#2A2420] dark:text-[#EFEAE0] bg-transparent border-b border-[#E4D9C2] dark:border-[#342F29] focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none py-0.5 placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
+                      placeholder={
+                        sahityaScript === 'hk'
+                          ? 'Enter sāhitya in Extended HK (e.g. sadAziva ninnE)…'
+                          : 'Sāhitya line…'
+                      }
+                      className={`flex-1 text-sm text-[#2A2420] dark:text-[#EFEAE0] bg-transparent border-b border-[#E4D9C2] dark:border-[#342F29] focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none py-0.5 placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${
+                        sahityaScript === 'hk' ? 'font-mono text-xs' : 'font-serif'
+                      }`}
                     />
                     <button
                       type="button"

@@ -35,6 +35,11 @@ import {
   setUnitSyllable,
 } from '../utils/sahityaAlign';
 import { isCycleBoundaryBefore } from '../utils/talaLayout';
+import {
+  formatSahityaForScript,
+  parseSahityaFromScript,
+  type SahityaScript,
+} from '../utils/transliteration';
 
 interface SwaraFreeTextEditorProps {
   blockIndex: number;
@@ -43,6 +48,7 @@ interface SwaraFreeTextEditorProps {
   cyclesPerLine?: number;
   isBridge?: boolean;
   allowedSwaras: Set<string> | null;
+  sahityaScript?: SahityaScript;
   /** When non-null, clicking any swara/slot places this syllable directly under it */
   pendingSyllable?: string | null;
   onPlaceSyllable?: (flatIndex: number) => void;
@@ -91,6 +97,7 @@ export function SwaraFreeTextEditor({
   cyclesPerLine,
   isBridge = false,
   allowedSwaras,
+  sahityaScript = 'iso',
   pendingSyllable = null,
   onPlaceSyllable,
   onChange,
@@ -108,6 +115,9 @@ export function SwaraFreeTextEditor({
   const [deletedUnderline, setDeletedUnderline] = useState<UnderlineLevel | null>(null);
 
   const isPlacing = Boolean(pendingSyllable && onPlaceSyllable);
+  const displayPendingSyllable = pendingSyllable
+    ? formatSahityaForScript(pendingSyllable, sahityaScript)
+    : null;
 
   // Clamp selection bounds whenever units shrink externally (e.g. undo)
   const clampedAnchor = Math.min(anchor, units.length);
@@ -533,7 +543,7 @@ export function SwaraFreeTextEditor({
                 style={{ width: `${width}px` }}
                 title={
                   isPlacing
-                    ? `Click to place "${pendingSyllable}" under ${unit.n}`
+                    ? `Click to place "${displayPendingSyllable}" under ${unit.n}`
                     : straddlesBoundary
                       ? 'This note straddles a tāla cell boundary — adjust speed or add a comma/note'
                       : outOfScale
@@ -638,7 +648,7 @@ export function SwaraFreeTextEditor({
               }`}
               title={
                 isPlacing
-                  ? `Click to place "${pendingSyllable}" here`
+                  ? `Click to place "${displayPendingSyllable}" here`
                   : hasSyl
                     ? 'Edit syllable, drag to another note, or press Alt+←/→ to nudge'
                     : 'Click to type a syllable under this note'
@@ -646,7 +656,7 @@ export function SwaraFreeTextEditor({
             >
               <input
                 data-ft-syl={`b${blockIndex}-u${flatIndex}`}
-                value={unit.syl}
+                value={formatSahityaForScript(unit.syl, sahityaScript)}
                 readOnly={isPlacing}
                 onFocus={() => {
                   setSwaraFocused(false);
@@ -656,10 +666,20 @@ export function SwaraFreeTextEditor({
                   setActiveSylIndex((prev) => (prev === flatIndex ? null : prev));
                 }}
                 onKeyDown={(e) => handleSylKeyDown(e, flatIndex)}
-                onChange={(e) => onChange(setUnitSyllable(units, flatIndex, e.target.value))}
+                onChange={(e) =>
+                  onChange(
+                    setUnitSyllable(
+                      units,
+                      flatIndex,
+                      parseSahityaFromScript(e.target.value, sahityaScript),
+                    ),
+                  )
+                }
                 placeholder="·"
                 aria-label={`Syllable under ${unit.n}`}
-                className={`w-full text-center italic font-serif text-xs leading-5 bg-transparent outline-none px-0.5 rounded-xs transition-colors ${
+                className={`w-full text-center text-xs leading-5 bg-transparent outline-none px-0.5 rounded-xs transition-colors ${
+                  sahityaScript === 'hk' ? 'font-mono not-italic text-[11px]' : 'italic font-serif'
+                } ${
                   isPlacing ? 'cursor-pointer pointer-events-none' : ''
                 } ${
                   isActive
@@ -810,7 +830,7 @@ export function SwaraFreeTextEditor({
 
             {isPlacing ? (
               <span className="flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-[#A9762F] text-white font-medium animate-pulse">
-                <MousePointerClick size={12} /> Click a note to place “{pendingSyllable}”
+                <MousePointerClick size={12} /> Click a note to place “{displayPendingSyllable}”
               </span>
             ) : hasSelection ? (
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#1F4B4C]/12 dark:bg-[#58B4B6]/20 text-[#1F4B4C] dark:text-[#66C2C4] font-medium">
