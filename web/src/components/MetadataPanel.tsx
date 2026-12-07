@@ -256,9 +256,15 @@ export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: Metada
               <div className="text-[10px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
                 Sāhitya (running lyrics)
               </div>
-              {sahityaScript === 'hk' && (
+              {sahityaScript !== 'iso' && (
                 <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#A9762F]/15 text-[#7A5016] dark:text-[#F0BE66]">
-                  Viewing &amp; editing in Extended Harvard-Kyoto (stored as ISO 15919)
+                  Viewing &amp; editing in{' '}
+                  {sahityaScript === 'hk'
+                    ? 'Extended Harvard-Kyoto'
+                    : sahityaScript === 'kn'
+                      ? 'Kannada (ಕನ್ನಡ)'
+                      : 'Devanagari (देवनागरी)'}{' '}
+                  (stored as ISO 15919)
                 </span>
               )}
             </div>
@@ -296,10 +302,14 @@ export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: Metada
                       placeholder={
                         sahityaScript === 'hk'
                           ? 'Enter sāhitya in Extended HK (e.g. sadAziva ninnE)…'
-                          : 'Sāhitya line…'
+                          : sahityaScript === 'kn'
+                            ? 'ಕನ್ನಡ ಸಾಹಿತ್ಯವನ್ನು ನಮೂದಿಸಿ (ಉದಾ. ಸದಾಶಿವ ನಿನ್ನೇ)…'
+                            : sahityaScript === 'deva'
+                              ? 'देवनागरी साहित्य दर्ज करें (उदा. सदाशिव निन्ने)…'
+                              : 'Sāhitya line…'
                       }
                       className={`flex-1 text-sm text-[#2A2420] dark:text-[#EFEAE0] bg-transparent border-b border-[#E4D9C2] dark:border-[#342F29] focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none py-0.5 placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${
-                        sahityaScript === 'hk' ? 'font-mono text-xs' : 'font-serif'
+                        sahityaScript === 'hk' ? 'font-mono text-xs' : 'font-serif not-italic'
                       }`}
                     />
                     <button

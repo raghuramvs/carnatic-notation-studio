@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, HelpCircle } from 'lucide-react';
 import { IAST_LOWER, IAST_UPPER } from '../data/presets';
-import { HK_REFERENCE_PAIRS, type SahityaScript } from '../utils/transliteration';
+import {
+  HK_REFERENCE_PAIRS,
+  SAHITYA_SCRIPT_OPTIONS,
+  type SahityaScript,
+} from '../utils/transliteration';
 
 interface DiacriticBarProps {
   sahityaScript: SahityaScript;
@@ -61,7 +65,7 @@ export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: Diacritic
   return (
     <div className="no-print sticky top-[57px] z-10 bg-[#FBF7EC]/95 dark:bg-[#1B1916]/95 backdrop-blur border-b border-[#E4D9C2] dark:border-[#342F29] shadow-xs px-4 py-1.5 flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        {/* Invertible Sāhitya Script Toggle: ISO 15919 <-> Extended Harvard-Kyoto */}
+        {/* 4-way Invertible Sāhitya Script Toggle: ISO 15919 | HK | ಕನ್ನಡ | देवनागरी */}
         <div className="flex items-center gap-1.5 pr-2 border-r border-[#E4D9C2] dark:border-[#342F29]">
           <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8A7A5C] dark:text-[#9E9281]">
             Sāhitya
@@ -71,36 +75,31 @@ export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: Diacritic
             role="group"
             aria-label="Sāhitya transliteration mode"
           >
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onChangeSahityaScript('iso')}
-              title="Display and edit sāhitya in ISO 15919 (IAST with diacritics)"
-              className={`px-2 py-0.5 rounded-xs font-medium transition-colors cursor-pointer ${
-                sahityaScript === 'iso'
-                  ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
-                  : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
-              }`}
-            >
-              ISO 15919
-            </button>
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onChangeSahityaScript('hk')}
-              title="Display and edit sāhitya in invertible Extended Harvard-Kyoto ASCII (A=ā, E=ē, O=ō, L=ḷ, T=ṭ, D=ḍ, N=ṇ, z=ś, S=ṣ…)"
-              className={`px-2 py-0.5 rounded-xs font-medium transition-colors cursor-pointer ${
-                sahityaScript === 'hk'
-                  ? 'bg-[#A9762F] text-white'
-                  : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#A9762F] dark:hover:text-[#D9A24E]'
-              }`}
-            >
-              Harvard-Kyoto
-            </button>
+            {SAHITYA_SCRIPT_OPTIONS.map((opt) => {
+              const active = sahityaScript === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => onChangeSahityaScript(opt.id)}
+                  title={opt.title}
+                  className={`px-2 py-0.5 rounded-xs font-medium transition-colors cursor-pointer ${
+                    active
+                      ? opt.id === 'hk'
+                        ? 'bg-[#A9762F] text-white'
+                        : 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
+                      : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Mode-specific helper strip: IAST click-buttons OR Extended HK key */}
+        {/* Mode-specific helper strip */}
         {sahityaScript === 'iso' ? (
           <div className="flex flex-wrap items-center gap-1">
             <button
@@ -126,7 +125,7 @@ export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: Diacritic
               </button>
             ))}
           </div>
-        ) : (
+        ) : sahityaScript === 'hk' ? (
           <div className="flex flex-wrap items-center gap-1">
             <span className="text-[10px] text-[#7A5016] dark:text-[#D9A24E] font-medium mr-0.5">
               Ext-HK:
@@ -147,6 +146,36 @@ export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: Diacritic
                 <span className="font-serif">{iso}</span>
               </button>
             ))}
+          </div>
+        ) : (
+          <div className="text-[11px] text-[#5B5044] dark:text-[#C6BCAE]">
+            {sahityaScript === 'kn' ? (
+              <span>
+                <strong className="text-[#1F4B4C] dark:text-[#66C2C4]">ಕನ್ನಡ</strong> — type or paste
+                Kannada Unicode (stored as ISO 15919), or switch to{' '}
+                <button
+                  type="button"
+                  onClick={() => onChangeSahityaScript('hk')}
+                  className="underline text-[#A9762F] dark:text-[#D9A24E] cursor-pointer"
+                >
+                  Harvard-Kyoto
+                </button>{' '}
+                to type with an English keyboard.
+              </span>
+            ) : (
+              <span>
+                <strong className="text-[#1F4B4C] dark:text-[#66C2C4]">देवनागरी</strong> — type or
+                paste Devanagari Unicode (stored as ISO 15919), or switch to{' '}
+                <button
+                  type="button"
+                  onClick={() => onChangeSahityaScript('hk')}
+                  className="underline text-[#A9762F] dark:text-[#D9A24E] cursor-pointer"
+                >
+                  Harvard-Kyoto
+                </button>{' '}
+                to type with an English keyboard.
+              </span>
+            )}
           </div>
         )}
 

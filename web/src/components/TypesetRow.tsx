@@ -177,7 +177,11 @@ export function TypesetRow({
                             key={ui}
                             style={{ width: `${width}px` }}
                             className={`inline-block text-center text-xs text-[#5B5044] dark:text-[#C6BCAE] leading-4 px-0.5 ${
-                              sahityaScript === 'hk' ? 'font-mono text-[11px]' : 'italic font-serif'
+                              sahityaScript === 'hk'
+                                ? 'font-mono text-[11px]'
+                                : sahityaScript === 'iso'
+                                  ? 'italic font-serif'
+                                  : 'not-italic font-serif'
                             }`}
                           >
                             {u.syl ? formatSahityaForScript(u.syl, sahityaScript) : '\u00A0'}

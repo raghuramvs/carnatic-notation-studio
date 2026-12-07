@@ -320,7 +320,15 @@ export function FreeTextBlockCard({
                         <span className="not-italic font-sans text-[9px] uppercase text-[#8A7A5C] dark:text-[#9E9281] mr-1">
                           {hl.label}:
                         </span>
-                        <span className={sahityaScript === 'hk' ? 'font-mono not-italic' : ''}>
+                        <span
+                          className={
+                            sahityaScript === 'hk'
+                              ? 'font-mono not-italic'
+                              : sahityaScript === 'iso'
+                                ? ''
+                                : 'not-italic'
+                          }
+                        >
                           {formatSahityaForScript(hl.text, sahityaScript)}
                         </span>
                       </button>
@@ -338,10 +346,18 @@ export function FreeTextBlockCard({
                     placeholder={
                       sahityaScript === 'hk'
                         ? 'Type or paste Extended HK lyrics (e.g. sadAziva ninnE or sa-dA-zi-va)…'
-                        : 'Type or paste lyrics (e.g. sadāśiva ninnē or sa-dā-śi-va)…'
+                        : sahityaScript === 'kn'
+                          ? 'ಕನ್ನಡ ಸಾಹಿತ್ಯವನ್ನು ನಮೂದಿಸಿ ಅಥವಾ ಅಂಟಿಸಿ (ಉದಾ. ಸದಾಶಿವ ನಿನ್ನೇ)…'
+                          : sahityaScript === 'deva'
+                            ? 'देवनागरी साहित्य दर्ज करें या पेस्ट करें (उदा. सदाशिव निन्ने)…'
+                            : 'Type or paste lyrics (e.g. sadāśiva ninnē or sa-dā-śi-va)…'
                     }
                     className={`flex-1 min-w-[200px] px-2.5 py-1.5 text-sm bg-white dark:bg-[#25221D] text-[#2A2420] dark:text-[#EFEAE0] border border-[#D8CBAE] dark:border-[#453E36] rounded-md focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${
-                      sahityaScript === 'hk' ? 'font-mono text-xs' : 'italic font-serif'
+                      sahityaScript === 'hk'
+                        ? 'font-mono text-xs'
+                        : sahityaScript === 'iso'
+                          ? 'italic font-serif'
+                          : 'not-italic font-serif'
                     }`}
                   />
 
@@ -386,7 +402,11 @@ export function FreeTextBlockCard({
                           onClick={() => setPlaceIdx(si)}
                           title="Click to select this syllable for Tap-to-Place"
                           className={`px-2 py-0.5 rounded-md text-xs border transition-colors cursor-pointer ${
-                            sahityaScript === 'hk' ? 'font-mono' : 'italic font-serif'
+                            sahityaScript === 'hk'
+                              ? 'font-mono'
+                              : sahityaScript === 'iso'
+                                ? 'italic font-serif'
+                                : 'not-italic font-serif'
                           } ${
                             isCurrent
                               ? 'bg-[#A9762F] text-white border-[#A9762F] font-semibold shadow-xs'

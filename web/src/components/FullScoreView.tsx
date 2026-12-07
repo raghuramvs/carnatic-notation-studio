@@ -1,22 +1,50 @@
 import { Printer, FileCode2 } from 'lucide-react';
 import type { CarnaticScore } from '../types/score';
 import { getExpectedPattern } from '../utils/scoreMath';
+import {
+  formatSahityaForScript,
+  SAHITYA_SCRIPT_OPTIONS,
+  type SahityaScript,
+} from '../utils/transliteration';
 import { TypesetRow } from './TypesetRow';
 
 interface FullScoreViewProps {
   score: CarnaticScore;
+  sahityaScript: SahityaScript;
+  onChangeSahityaScript: (script: SahityaScript) => void;
   onDownloadLatex: () => void;
 }
 
-export function FullScoreView({ score, onDownloadLatex }: FullScoreViewProps) {
+export function FullScoreView({
+  score,
+  sahityaScript,
+  onChangeSahityaScript,
+  onDownloadLatex,
+}: FullScoreViewProps) {
   return (
     <div className="max-w-4xl mx-auto px-5 py-6 flex flex-col gap-4">
-      <div className="no-print flex items-center justify-between bg-[#FBF7EC] dark:bg-[#191714] border border-[#E4D9C2] dark:border-[#342F29] rounded-lg px-4 py-2.5">
-        <span className="text-xs text-[#5B5044] dark:text-[#C6BCAE]">
-          Publication preview — mirrors <code className="font-mono">notation-template.tex</code>{' '}
-          layout. Use browser Print for an instant PDF, or download <code className="font-mono">.tex</code>{' '}
-          for <code className="font-mono">pdflatex</code> / Overleaf.
-        </span>
+      <div className="no-print flex flex-wrap items-center justify-between gap-2 bg-[#FBF7EC] dark:bg-[#191714] border border-[#E4D9C2] dark:border-[#342F29] rounded-lg px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8A7A5C] dark:text-[#9E9281]">
+            Sāhitya script:
+          </span>
+          <div className="flex items-center rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] p-0.5 text-[11px]">
+            {SAHITYA_SCRIPT_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onChangeSahityaScript(opt.id)}
+                className={`px-2 py-0.5 rounded-xs font-medium cursor-pointer ${
+                  sahityaScript === opt.id
+                    ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
+                    : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
@@ -69,8 +97,11 @@ export function FullScoreView({ score, onDownloadLatex }: FullScoreViewProps) {
               {score.sahitya.map((sec, i) => (
                 <div key={i}>
                   <span className="italic font-semibold mr-3">{sec.section}</span>
-                  <span>
-                    {sec.lines.filter(Boolean).join('  |  ')}
+                  <span className={sahityaScript === 'hk' ? 'font-mono text-xs' : ''}>
+                    {sec.lines
+                      .filter(Boolean)
+                      .map((l) => formatSahityaForScript(l, sahityaScript))
+                      .join('  |  ')}
                     {sec.lines.some(Boolean) ? '  ‖' : ''}
                   </span>
                 </div>
@@ -106,6 +137,7 @@ export function FullScoreView({ score, onDownloadLatex }: FullScoreViewProps) {
                     cells={block.cells}
                     pattern={getExpectedPattern(score, block.cells.length)}
                     cyclesPerLine={score.cycles_per_line}
+                    sahityaScript={sahityaScript}
                     closeBar={block.close_bar}
                     trailingNote={block.trailing_note}
                     aksharaPx={32}

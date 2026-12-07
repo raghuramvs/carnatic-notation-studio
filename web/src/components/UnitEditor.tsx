@@ -238,7 +238,11 @@ export function UnitEditor({
         placeholder="—"
         aria-label="Sahitya syllable"
         className={`w-12 text-center text-xs bg-transparent border-b border-[#D8CBAE] dark:border-[#453E36] focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none text-[#5B5044] dark:text-[#C6BCAE] placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${
-          sahityaScript === 'hk' ? 'font-mono text-[11px]' : 'italic font-serif'
+          sahityaScript === 'hk'
+            ? 'font-mono text-[11px]'
+            : sahityaScript === 'iso'
+              ? 'italic font-serif'
+              : 'not-italic font-serif'
         }`}
       />
     </div>

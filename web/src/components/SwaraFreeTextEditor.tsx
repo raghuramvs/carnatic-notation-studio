@@ -678,7 +678,11 @@ export function SwaraFreeTextEditor({
                 placeholder="·"
                 aria-label={`Syllable under ${unit.n}`}
                 className={`w-full text-center text-xs leading-5 bg-transparent outline-none px-0.5 rounded-xs transition-colors ${
-                  sahityaScript === 'hk' ? 'font-mono not-italic text-[11px]' : 'italic font-serif'
+                  sahityaScript === 'hk'
+                    ? 'font-mono not-italic text-[11px]'
+                    : sahityaScript === 'iso'
+                      ? 'italic font-serif'
+                      : 'not-italic font-serif'
                 } ${
                   isPlacing ? 'cursor-pointer pointer-events-none' : ''
                 } ${

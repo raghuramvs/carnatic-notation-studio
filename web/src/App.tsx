@@ -650,6 +650,8 @@ export default function App() {
           ) : viewMode === 'preview' ? (
             <FullScoreView
               score={score}
+              sahityaScript={sahityaScript}
+              onChangeSahityaScript={setSahityaScript}
               onDownloadLatex={() =>
                 downloadText(
                   slugifyFilename(currentProjectName || score.title, 'tex'),
