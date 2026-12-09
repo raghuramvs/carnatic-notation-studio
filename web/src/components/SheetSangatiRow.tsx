@@ -858,7 +858,7 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
                   (lastNonEmptyGlobalIdx < 0 && isFirstRow));
 
               return (
-                <div key={rowIdx} className="flex flex-wrap items-start gap-y-2">
+                <div key={rowIdx} className="flex flex-nowrap items-start w-max">
                   <span className="text-[#8A7A5C] dark:text-[#9E9281] mr-1.5 font-sans text-base leading-[26px] pt-[5px] select-none">
                     {openIsDouble ? '‖' : '|'}
                   </span>
@@ -1311,8 +1311,8 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
             })}
           </div>
 
-          {/* Subtle Hover Action Rail (screen-only, never clutters the paper) */}
-          <div className="no-print shrink-0 flex items-center gap-0.5 pt-2 opacity-0 group-hover/sangati:opacity-100 focus-within:opacity-100 transition-opacity">
+          {/* Floating Hover Action Rail (overlay so it never steals horizontal notation width) */}
+          <div className="no-print absolute -top-3 right-1 z-20 flex items-center gap-0.5 rounded-md border border-[#E4D9C2] dark:border-[#3A342C] bg-[#FAF5EA]/95 dark:bg-[#1E1C19]/95 backdrop-blur-xs shadow-xs px-1 py-0.5 opacity-0 pointer-events-none group-hover/sangati:opacity-100 group-hover/sangati:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity">
             {!hasLabel && (
               <button
                 type="button"

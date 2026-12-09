@@ -1136,7 +1136,7 @@ export function SwaraFreeTextEditor({
           setAnchor(units.length);
           setFocusPos(units.length);
         }}
-        className={`min-h-[82px] flex flex-col gap-3 py-3 px-3.5 rounded-lg border transition-colors outline-none ${
+        className={`min-h-[82px] flex flex-col gap-3 py-3 px-3.5 rounded-lg border overflow-x-auto transition-colors outline-none ${
           isPlacing
             ? 'bg-[#FFFDF5] dark:bg-[#29241B] border-[#A9762F] dark:border-[#D9A24E] ring-2 ring-[#A9762F]/20 cursor-pointer'
             : swaraFocused
@@ -1169,7 +1169,7 @@ export function SwaraFreeTextEditor({
               (lastNonEmptyGlobalIdx < 0 && isFirstRow));
 
           return (
-            <div key={rowIdx} className="flex flex-wrap items-start gap-y-2">
+            <div key={rowIdx} className="flex flex-nowrap items-start w-max">
               <span className="text-[#8A7A5C] dark:text-[#9E9281] mr-1.5 font-sans text-lg leading-7 select-none">
                 {openIsDouble ? '‖' : '|'}
               </span>

@@ -123,7 +123,7 @@ export function TypesetRow({
             className={
               nowrap
                 ? 'pdf-fit-row flex flex-nowrap items-start w-max'
-                : 'flex flex-wrap items-start gap-y-2'
+                : 'flex flex-nowrap items-start w-max'
             }
           >
             <span className="text-[#8A7A5C] dark:text-[#9E9281] mr-1.5 font-sans text-base leading-[26px] pt-[5px] select-none">
