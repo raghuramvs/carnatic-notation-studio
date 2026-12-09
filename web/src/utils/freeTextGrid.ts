@@ -2,7 +2,7 @@ import {
   DUR,
   VALID_SWARAS,
   type OctaveMark,
-  type ScoreBlock,
+  type SangatiBlock,
   type ScoreCell,
   type ScoreUnit,
   type UnderlineLevel,
@@ -100,7 +100,7 @@ export function expandRestsInCell(cell: ScoreCell, expectedAksharas: number | nu
  * filling the cell's empty space).
  */
 export function flattenBlockForFreeText(
-  block: ScoreBlock,
+  block: SangatiBlock,
   pattern: number[] | null,
 ): ScoreUnit[] {
   const units: ScoreUnit[] = [];
@@ -522,7 +522,7 @@ export function setOctaveInRange(
 /**
  * Builds the plain-text sahitya representation for a block.
  */
-export function getBlockSahityaText(block: ScoreBlock): string {
+export function getBlockSahityaText(block: SangatiBlock): string {
   if (typeof block.sahitya_text === 'string') return block.sahitya_text;
   const syls: string[] = [];
   for (const cell of block.cells) {

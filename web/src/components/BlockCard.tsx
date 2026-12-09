@@ -3,35 +3,27 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
-  ClipboardCopy,
-  Check,
   ArrowUp,
   ArrowDown,
   Plus,
   Trash2,
 } from 'lucide-react';
-import type { ScoreBlock, ScoreCell } from '../types/score';
+import type { SangatiBlock, ScoreCell } from '../types/score';
 import { deepClone, scaffoldCell } from '../utils/scoreMath';
 import { computeTalaLayout } from '../utils/talaLayout';
-import {
-  formatSahityaForScript,
-  parseSahityaFromScript,
-  type SahityaScript,
-} from '../utils/transliteration';
+import type { SahityaScript } from '../utils/transliteration';
 import { CellEditor } from './CellEditor';
 import { TypesetRow } from './TypesetRow';
 
 interface BlockCardProps {
-  block: ScoreBlock;
+  block: SangatiBlock;
   index: number;
   totalBlocks: number;
   pattern: number[] | null;
   cyclesPerLine?: number;
   allowedSwaras: Set<string> | null;
   sahityaScript?: SahityaScript;
-  sectionLineCount?: number;
-  onCopySection?: () => void;
-  onChange: (nextBlock: ScoreBlock) => void;
+  onChange: (nextBlock: SangatiBlock) => void;
   onDuplicate: () => void;
   onMove: (delta: -1 | 1) => void;
   onInsertBelow: () => void;
@@ -46,8 +38,6 @@ export function BlockCard({
   cyclesPerLine,
   allowedSwaras,
   sahityaScript = 'iso',
-  sectionLineCount,
-  onCopySection,
   onChange,
   onDuplicate,
   onMove,
@@ -55,17 +45,9 @@ export function BlockCard({
   onRemove,
 }: BlockCardProps) {
   const [open, setOpen] = useState(true);
-  const [copiedSection, setCopiedSection] = useState(false);
   const layout = computeTalaLayout(pattern, cyclesPerLine);
 
-  function handleCopySection() {
-    if (!onCopySection) return;
-    onCopySection();
-    setCopiedSection(true);
-    window.setTimeout(() => setCopiedSection(false), 1500);
-  }
-
-  function updateField<K extends keyof ScoreBlock>(field: K, value: ScoreBlock[K]) {
+  function updateField<K extends keyof SangatiBlock>(field: K, value: SangatiBlock[K]) {
     onChange({ ...block, [field]: value });
   }
 
@@ -140,40 +122,11 @@ export function BlockCard({
         />
 
         <input
-          value={formatSahityaForScript(block.section || '', sahityaScript)}
-          onChange={(e) =>
-            updateField('section', parseSahityaFromScript(e.target.value, sahityaScript) || undefined)
-          }
-          placeholder="section (e.g. Pallavi)"
-          className="w-40 text-xs uppercase tracking-wider font-semibold text-[#1F4B4C] dark:text-[#66C2C4] bg-transparent border-b border-transparent focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none placeholder:normal-case placeholder:font-normal placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
-        />
-
-        <input
           value={block.label || ''}
           onChange={(e) => updateField('label', e.target.value || undefined)}
           placeholder="line label (optional)"
           className="flex-1 min-w-[120px] text-xs italic font-sans text-[#5B5044] dark:text-[#C6BCAE] bg-transparent border-b border-transparent focus:border-[#5B5044] dark:focus:border-[#9E9281] outline-none placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
         />
-
-        {onCopySection && (
-          <button
-            type="button"
-            onClick={handleCopySection}
-            title={`Copy all ${sectionLineCount ?? 1} line${(sectionLineCount ?? 1) === 1 ? '' : 's'} of this section as plain text in the active script`}
-            className="flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[10px] font-medium text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] whitespace-nowrap cursor-pointer"
-          >
-            {copiedSection ? (
-              <>
-                <Check size={11} className="text-[#3F6B4A] dark:text-[#7FD197]" /> Copied
-              </>
-            ) : (
-              <>
-                <ClipboardCopy size={11} /> Copy section
-                {sectionLineCount && sectionLineCount > 1 ? ` (${sectionLineCount})` : ''}
-              </>
-            )}
-          </button>
-        )}
 
         <label
           className="flex items-center gap-1 text-[10px] text-[#8A7A5C] dark:text-[#9E9281] whitespace-nowrap cursor-pointer select-none"

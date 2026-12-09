@@ -1,4 +1,10 @@
-import { DUR, type CarnaticScore, type ScoreCell, type ScoreUnit } from '../types/score';
+import {
+  DUR,
+  isHeadingBlock,
+  type CarnaticScore,
+  type ScoreCell,
+  type ScoreUnit,
+} from '../types/score';
 import { getPatternArray } from './scoreMath';
 import {
   computeTalaLayout,
@@ -91,6 +97,9 @@ const LATEX_TEMPLATE = `% ======================================================
 
 \\newcommand{\\secthead}[1]{%
   \\ifvmode\\else\\newline\\fi\\par\\vspace{14pt}{\\bfseries\\large #1\\par}\\vspace{4pt}}
+
+\\newcommand{\\subsecthead}[1]{%
+  \\ifvmode\\else\\newline\\fi\\par\\vspace{9pt}{\\bfseries\\normalsize #1\\par}\\vspace{3pt}}
 
 \\newcommand{\\linelabel}[1]{{\\small\\itshape #1}\\\\[3pt]}
 
@@ -231,6 +240,16 @@ export function renderScoreToLatex(score: CarnaticScore): string {
 
   const bodyLines: string[] = [];
   for (const b of score.blocks) {
+    if (isHeadingBlock(b)) {
+      if (b.text.trim()) {
+        bodyLines.push(
+          b.level === 2
+            ? `\\subsecthead{${toLatexAccents(b.text)}}`
+            : `\\secthead{${toLatexAccents(b.text)}}`,
+        );
+      }
+      continue;
+    }
     if (b.section) {
       bodyLines.push(`\\secthead{${toLatexAccents(b.section)}}`);
     }

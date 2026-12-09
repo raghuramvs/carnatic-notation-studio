@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_SCORE } from '../data/sampleScore';
-import type { ScoreUnit } from '../types/score';
+import type { SangatiBlock, ScoreUnit } from '../types/score';
 import {
   adjustUnderlinesInRange,
   applySahityaTextToCells,
@@ -47,7 +47,7 @@ describe('freeTextGrid — rest expansion', () => {
 
   it('expands sampleScore block 1 so all 9 cells snap cleanly to [2]*9', () => {
     const pattern = SAMPLE_SCORE.cell_aksharas as number[];
-    const flat = flattenBlockForFreeText(SAMPLE_SCORE.blocks[0], pattern);
+    const flat = flattenBlockForFreeText(SAMPLE_SCORE.blocks[0] as SangatiBlock, pattern);
     const snap = snapUnitsToGrid(flat, pattern);
 
     expect(snap.canSnapCleanly).toBe(true);

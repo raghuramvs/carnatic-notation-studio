@@ -25,9 +25,22 @@ import {
   ExternalLink,
   SlidersHorizontal,
   CornerDownRight,
+  ChevronDown,
+  ChevronRight,
+  ArrowUp,
+  ArrowDown,
+  Heading1,
+  Heading2,
   X,
 } from 'lucide-react';
-import type { CarnaticScore, SahityaSection, ScoreBlock } from '../types/score';
+import {
+  isHeadingBlock,
+  isSangatiBlock,
+  type CarnaticScore,
+  type HeadingLevel,
+  type SahityaSection,
+  type ScoreBlock,
+} from '../types/score';
 import type { DrivePdfFile, SavedDrivePdfResult } from '../services/googleDrive';
 import { IAST_LOWER, IAST_UPPER, RAGA_PRESETS, TALA_PRESETS } from '../data/presets';
 import { deepClone, getExpectedPattern, getPatternArray } from '../utils/scoreMath';
@@ -43,8 +56,11 @@ import {
   formatAllSahityaAsText,
   formatNotationSectionAsText,
   formatSahityaSectionAsText,
-  getNotationSectionBlocks,
 } from '../utils/sectionText';
+import {
+  getHeadingChildCounts,
+  getVisibleBlockIndices,
+} from '../utils/sectionHierarchy';
 import {
   formatSahityaForScript,
   getSahityaFontClass,
@@ -74,6 +90,9 @@ interface ScoreEditViewProps {
   allowedSwaras: Set<string> | null;
   sahityaScript: SahityaScript;
   canSaveToDrive?: boolean;
+  collapsedHeadings: ReadonlySet<number>;
+  onToggleHeadingCollapse: (index: number) => void;
+  onExpandAllHeadings: () => void;
   onChangeScore: (next: CarnaticScore) => void;
   onChangeSahityaScript: (script: SahityaScript) => void;
   onUpdateBlock: (index: number, nextBlock: ScoreBlock) => void;
@@ -82,6 +101,7 @@ interface ScoreEditViewProps {
   onMoveBlock: (index: number, delta: -1 | 1) => void;
   onRemoveBlock: (index: number) => void;
   onAddNewLine: () => void;
+  onAddHeading: (level: HeadingLevel) => void;
   onAddEduppuBridge: () => void;
   onDownloadLatex: () => void;
   onListProjectPdfs?: () => Promise<{ files: DrivePdfFile[]; folderPath: string }>;
@@ -99,6 +119,9 @@ export function ScoreEditView({
   allowedSwaras,
   sahityaScript,
   canSaveToDrive = false,
+  collapsedHeadings,
+  onToggleHeadingCollapse,
+  onExpandAllHeadings,
   onChangeScore,
   onChangeSahityaScript,
   onUpdateBlock,
@@ -107,6 +130,7 @@ export function ScoreEditView({
   onMoveBlock,
   onRemoveBlock,
   onAddNewLine,
+  onAddHeading,
   onAddEduppuBridge,
   onDownloadLatex,
   onListProjectPdfs,
@@ -281,11 +305,23 @@ export function ScoreEditView({
     setActiveState(st);
   }, []);
 
+  const visibleIndices = useMemo(
+    () => getVisibleBlockIndices(score.blocks, collapsedHeadings),
+    [score.blocks, collapsedHeadings],
+  );
+
   // Flow Sāhitya handlers (Tap-to-Place, Auto-fill, Clear syllables on the active sangati)
+  function resolveActiveSangatiIndex(): number {
+    const cur = score.blocks[activeBlockIdx];
+    if (cur && isSangatiBlock(cur)) return activeBlockIdx;
+    const first = score.blocks.findIndex(isSangatiBlock);
+    return first >= 0 ? first : 0;
+  }
+
   function handlePlaceSyllable(blockIdx: number, flatIndex: number) {
     if (placeIdx === null || placeIdx >= syllables.length) return;
     const targetBlock = score.blocks[blockIdx];
-    if (!targetBlock) return;
+    if (!targetBlock || !isSangatiBlock(targetBlock)) return;
     const pat = getExpectedPattern(score, targetBlock.cells.length);
     const flat = flattenBlockForFreeText(targetBlock, pat);
     const nextUnits = setUnitSyllable(flat, flatIndex, syllables[placeIdx]);
@@ -305,9 +341,9 @@ export function ScoreEditView({
 
   function handleAutoFillActive() {
     if (syllables.length === 0) return;
-    const targetIdx = Math.min(activeBlockIdx, Math.max(0, score.blocks.length - 1));
+    const targetIdx = resolveActiveSangatiIndex();
     const targetBlock = score.blocks[targetIdx];
-    if (!targetBlock) return;
+    if (!targetBlock || !isSangatiBlock(targetBlock)) return;
     setPlaceIdx(null);
     const pat = getExpectedPattern(score, targetBlock.cells.length);
     const flat = flattenBlockForFreeText(targetBlock, pat);
@@ -320,9 +356,9 @@ export function ScoreEditView({
   }
 
   function handleClearSyllablesActive() {
-    const targetIdx = Math.min(activeBlockIdx, Math.max(0, score.blocks.length - 1));
+    const targetIdx = resolveActiveSangatiIndex();
     const targetBlock = score.blocks[targetIdx];
-    if (!targetBlock) return;
+    if (!targetBlock || !isSangatiBlock(targetBlock)) return;
     setPlaceIdx(null);
     const pat = getExpectedPattern(score, targetBlock.cells.length);
     const flat = flattenBlockForFreeText(targetBlock, pat);
@@ -359,7 +395,11 @@ export function ScoreEditView({
   }
 
   const iastChars = upperIast ? IAST_UPPER : IAST_LOWER;
-  const activeBlockNumber = score.blocks[activeBlockIdx]?.number || String(activeBlockIdx + 1);
+  const activeBlockCandidate = score.blocks[activeBlockIdx];
+  const activeBlockNumber =
+    activeBlockCandidate && isSangatiBlock(activeBlockCandidate)
+      ? activeBlockCandidate.number || String(activeBlockIdx + 1)
+      : '1';
   const cycleDiff =
     activeState && activeState.expectedCycleDuration != null
       ? activeState.totalDuration - activeState.expectedCycleDuration
@@ -1323,24 +1363,181 @@ export function ScoreEditView({
             {score.grid_note || ''}
           </p>
 
-          {/* Editable Notation Body (FR4 & FR5) */}
-          <section className="mt-2 flex flex-col gap-2.5">
+          {/* Editable Notation Body (FR4 & FR5 + Independent Collapsible H1/H2 Hierarchy) */}
+          <section className="mt-2 flex flex-col gap-2">
+            {collapsedHeadings.size > 0 && (
+              <div className="no-print flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={onExpandAllHeadings}
+                  className="text-[11px] text-[#1F4B4C] dark:text-[#66C2C4] hover:underline cursor-pointer"
+                >
+                  Expand all collapsed sections ({collapsedHeadings.size})
+                </button>
+              </div>
+            )}
+
             {score.blocks.map((block, bi) => {
-              const startsSection = Boolean(block.section?.trim()) || bi === 0;
-              const sectionLineCount = startsSection
-                ? getNotationSectionBlocks(score.blocks, bi).length
-                : undefined;
-              const handleCopySection = startsSection
-                ? () => {
-                    const text = formatNotationSectionAsText(
-                      score.blocks,
-                      bi,
-                      activeLayout,
-                      sahityaScript,
-                    );
-                    if (text) navigator.clipboard?.writeText(text);
-                  }
-                : undefined;
+              if (!visibleIndices.has(bi)) return null;
+
+              if (isHeadingBlock(block)) {
+                const isH2 = block.level === 2;
+                const isCollapsed = collapsedHeadings.has(bi);
+                const { sangatiCount, subsectionCount } = getHeadingChildCounts(score.blocks, bi);
+                const summaryParts: string[] = [];
+                if (subsectionCount > 0) {
+                  summaryParts.push(
+                    `${subsectionCount} subsection${subsectionCount === 1 ? '' : 's'}`,
+                  );
+                }
+                summaryParts.push(`${sangatiCount} saṅgati${sangatiCount === 1 ? '' : 's'}`);
+                const summaryText = summaryParts.join(' · ');
+                const copyKey = `se-head-${bi}`;
+
+                return (
+                  <div
+                    key={bi}
+                    className={`group/head flex items-center gap-1.5 rounded-md px-1 -mx-1 transition-colors hover:bg-[#FAF5EA]/50 dark:hover:bg-[#25221D]/50 ${
+                      isH2 ? 'mt-3 mb-0.5 pl-3 border-l-2 border-[#D8CBAE] dark:border-[#453E36]' : 'mt-5 mb-1'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onToggleHeadingCollapse(bi)}
+                      title={
+                        isCollapsed
+                          ? `Expand ${isH2 ? 'subsection' : 'section'} (${summaryText})`
+                          : `Collapse ${isH2 ? 'subsection' : 'section'} (${summaryText})`
+                      }
+                      className={`no-print p-0.5 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer transition-opacity ${
+                        isCollapsed
+                          ? 'opacity-100'
+                          : 'opacity-45 group-hover/head:opacity-100 focus:opacity-100'
+                      }`}
+                    >
+                      {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
+                    </button>
+
+                    <input
+                      value={formatSahityaForScript(block.text, sahityaScript)}
+                      onChange={(e) =>
+                        onUpdateBlock(bi, {
+                          ...block,
+                          text: parseSahityaFromScript(e.target.value, sahityaScript),
+                        })
+                      }
+                      placeholder={
+                        isH2 ? 'Subsection heading (H2)…' : 'Section heading (H1)…'
+                      }
+                      className={`flex-1 min-w-[140px] bg-transparent border-b border-transparent hover:border-[#D8CBAE] dark:hover:border-[#453E36] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none placeholder:font-normal placeholder:text-xs placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${
+                        isH2
+                          ? 'text-sm font-semibold text-[#4A4138] dark:text-[#D4C9BA]'
+                          : 'text-base font-bold text-[#1F4B4C] dark:text-[#66C2C4]'
+                      }`}
+                    />
+
+                    {isCollapsed && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleHeadingCollapse(bi)}
+                        className="no-print text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#1F4B4C]/12 dark:bg-[#58B4B6]/20 text-[#1F4B4C] dark:text-[#66C2C4] cursor-pointer"
+                      >
+                        {summaryText} · click to expand
+                      </button>
+                    )}
+
+                    {/* Quiet Hover Action Rail for Heading */}
+                    <div className="no-print shrink-0 flex items-center gap-0.5 opacity-0 group-hover/head:opacity-100 focus-within:opacity-100 transition-opacity">
+                      <div className="flex items-center rounded border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#1A1815] p-0.5 text-[9px] font-semibold mr-1">
+                        <button
+                          type="button"
+                          onClick={() => onUpdateBlock(bi, { ...block, level: 1 as const })}
+                          className={`px-1 py-0 rounded-xs cursor-pointer ${
+                            !isH2
+                              ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
+                              : 'text-[#8A7A5C] hover:text-[#1F4B4C]'
+                          }`}
+                        >
+                          H1
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onUpdateBlock(bi, { ...block, level: 2 as const })}
+                          className={`px-1 py-0 rounded-xs cursor-pointer ${
+                            isH2
+                              ? 'bg-[#A9762F] text-white'
+                              : 'text-[#8A7A5C] hover:text-[#A9762F]'
+                          }`}
+                        >
+                          H2
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyWithFeedback(
+                            copyKey,
+                            formatNotationSectionAsText(
+                              score.blocks,
+                              bi,
+                              activeLayout,
+                              sahityaScript,
+                            ),
+                          )
+                        }
+                        title={`Copy ${isH2 ? 'subsection' : 'section'} (${summaryText})`}
+                        className="flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+                      >
+                        {copiedKey === copyKey ? (
+                          <>
+                            <Check size={11} className="text-[#3F6B4A] dark:text-[#7FD197]" /> Copied
+                          </>
+                        ) : (
+                          <>
+                            <ClipboardCopy size={11} /> Copy
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onInsertBlockBelow(bi)}
+                        title="Insert blank saṅgati below heading"
+                        className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+                      >
+                        <Plus size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={bi === 0}
+                        onClick={() => onMoveBlock(bi, -1)}
+                        title="Move heading up"
+                        className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] disabled:opacity-30 cursor-pointer"
+                      >
+                        <ArrowUp size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={bi === score.blocks.length - 1}
+                        onClick={() => onMoveBlock(bi, 1)}
+                        title="Move heading down"
+                        className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] disabled:opacity-30 cursor-pointer"
+                      >
+                        <ArrowDown size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onRemoveBlock(bi)}
+                        title="Remove heading"
+                        className="p-1 rounded text-[#C9BDA0] hover:text-[#B23A3A] hover:bg-[#FDF2F2] dark:hover:bg-[#3A1E1E] cursor-pointer"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
 
               return (
                 <SheetSangatiRow
@@ -1358,8 +1555,6 @@ export function ScoreEditView({
                   sahityaScript={sahityaScript}
                   isActiveBlock={activeBlockIdx === bi}
                   pendingSyllable={pendingSyllable}
-                  sectionLineCount={sectionLineCount}
-                  onCopySection={handleCopySection}
                   onPlaceSyllable={handlePlaceSyllable}
                   onActiveStateChange={handleActiveStateChange}
                   onChange={(nb) => onUpdateBlock(bi, nb)}
@@ -1378,6 +1573,20 @@ export function ScoreEditView({
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs text-[#7A6A4E] dark:text-[#A39684] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
               >
                 <Plus size={13} /> Add saṅgati
+              </button>
+              <button
+                type="button"
+                onClick={() => onAddHeading(1)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs text-[#1F4B4C] dark:text-[#66C2C4] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] cursor-pointer"
+              >
+                <Heading1 size={13} /> Add H1 heading
+              </button>
+              <button
+                type="button"
+                onClick={() => onAddHeading(2)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs text-[#A9762F] dark:text-[#D9A24E] hover:border-[#A9762F] dark:hover:border-[#D9A24E] cursor-pointer"
+              >
+                <Heading2 size={13} /> Add H2 subheading
               </button>
               <button
                 type="button"

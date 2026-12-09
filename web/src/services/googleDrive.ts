@@ -1,5 +1,5 @@
 import type { CarnaticScore } from '../types/score';
-import { parseScoreJson } from '../utils/scoreMath';
+import { parseScoreJsonWithMigration } from '../utils/scoreMath';
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
@@ -300,7 +300,7 @@ export async function createProject(
 export async function openProject(
   accessToken: string,
   projectFolderId: string,
-): Promise<{ score: CarnaticScore; scoreFileId: string }> {
+): Promise<{ score: CarnaticScore; scoreFileId: string; migrated: boolean }> {
   const q = `'${escapeDriveQuery(projectFolderId)}' in parents and trashed=false and mimeType!='${FOLDER_MIME}'`;
   const listUrl = `${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,name,mimeType)&orderBy=modifiedTime desc&pageSize=50`;
   const listRes = await driveFetch(listUrl, accessToken);
@@ -320,9 +320,11 @@ export async function openProject(
   const readUrl = `${DRIVE_API}/files/${encodeURIComponent(target.id)}?alt=media`;
   const readRes = await driveFetch(readUrl, accessToken);
   const text = await readRes.text();
+  const { score, migrated } = parseScoreJsonWithMigration(text);
   return {
-    score: parseScoreJson(text),
+    score,
     scoreFileId: target.id,
+    migrated,
   };
 }
 

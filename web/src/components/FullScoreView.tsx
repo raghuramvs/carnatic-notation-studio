@@ -9,9 +9,10 @@ import {
   AlertCircle,
   CheckCircle2,
 } from 'lucide-react';
-import type { CarnaticScore } from '../types/score';
+import { isHeadingBlock, type CarnaticScore } from '../types/score';
 import type { DrivePdfFile, SavedDrivePdfResult } from '../services/googleDrive';
 import { getExpectedPattern, getPatternArray } from '../utils/scoreMath';
+import { getHeadingChildCounts } from '../utils/sectionHierarchy';
 import { computeTalaLayout } from '../utils/talaLayout';
 import { buildPdfFilename, renderSheetElementToPdfBlob } from '../utils/pdfExport';
 import { SavePdfModal } from './SavePdfModal';
@@ -342,22 +343,64 @@ export function FullScoreView({
         {/* Notation body */}
         <section className="mt-2 flex flex-col gap-3">
           {score.blocks.map((block, bi) => {
-            const startsSection = Boolean(block.section?.trim()) || bi === 0;
-            const sectionLineCount = startsSection
+            if (isHeadingBlock(block)) {
+              const { sangatiCount } = getHeadingChildCounts(score.blocks, bi);
+              const copyKey = `score-sec-${bi}`;
+              const isH2 = block.level === 2;
+              return (
+                <div
+                  key={bi}
+                  className={`flex items-center justify-between gap-2 ${
+                    isH2 ? 'mt-3 mb-0.5' : 'mt-5 mb-1'
+                  }`}
+                >
+                  {isH2 ? (
+                    <h4 className="text-sm font-semibold text-[#4A4138] dark:text-[#D4C9BA] pl-2.5 border-l-2 border-[#D8CBAE] dark:border-[#453E36]">
+                      {formatSahityaForScript(block.text, sahityaScript)}
+                    </h4>
+                  ) : (
+                    <h3 className="text-base font-bold text-[#1F4B4C] dark:text-[#66C2C4]">
+                      {formatSahityaForScript(block.text, sahityaScript)}
+                    </h3>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyWithFeedback(
+                        copyKey,
+                        formatNotationSectionAsText(score.blocks, bi, activeLayout, sahityaScript),
+                      )
+                    }
+                    title={`Copy this ${isH2 ? 'subsection' : 'section'} (${sangatiCount} saṅgati${sangatiCount === 1 ? '' : 's'}) in the active script`}
+                    className="no-print font-sans flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-[#FBF7EC] dark:bg-[#25221D] text-[10px] font-medium text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
+                  >
+                    {copiedKey === copyKey ? (
+                      <>
+                        <Check size={11} className="text-[#3F6B4A] dark:text-[#7FD197]" /> Copied
+                      </>
+                    ) : (
+                      <>
+                        <ClipboardCopy size={11} /> Copy {isH2 ? 'subsection' : 'section'}
+                        {sangatiCount > 0 ? ` (${sangatiCount})` : ''}
+                      </>
+                    )}
+                  </button>
+                </div>
+              );
+            }
+
+            const startsLegacySection = Boolean(block.section?.trim());
+            const sectionLineCount = startsLegacySection
               ? getNotationSectionBlocks(score.blocks, bi).length
               : 0;
             const copyKey = `score-sec-${bi}`;
             return (
               <div key={bi} className="print-avoid-break">
-                {(block.section || startsSection) && (
+                {startsLegacySection && (
                   <div className="flex items-center justify-between gap-2 mt-4 mb-1.5">
-                    {block.section ? (
-                      <h3 className="text-base font-bold text-[#1F4B4C] dark:text-[#66C2C4]">
-                        {formatSahityaForScript(block.section, sahityaScript)}
-                      </h3>
-                    ) : (
-                      <span />
-                    )}
+                    <h3 className="text-base font-bold text-[#1F4B4C] dark:text-[#66C2C4]">
+                      {formatSahityaForScript(block.section || '', sahityaScript)}
+                    </h3>
                     <button
                       type="button"
                       onClick={() =>
@@ -366,7 +409,6 @@ export function FullScoreView({
                           formatNotationSectionAsText(score.blocks, bi, activeLayout, sahityaScript),
                         )
                       }
-                      title={`Copy all ${sectionLineCount} line${sectionLineCount === 1 ? '' : 's'} of this section in the active script`}
                       className="no-print font-sans flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-[#FBF7EC] dark:bg-[#25221D] text-[10px] font-medium text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
                     >
                       {copiedKey === copyKey ? (

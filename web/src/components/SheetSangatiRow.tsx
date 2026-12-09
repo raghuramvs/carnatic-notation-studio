@@ -12,16 +12,13 @@ import {
   ArrowUp,
   ArrowDown,
   Trash2,
-  ClipboardCopy,
-  Check,
   Tag,
-  Heading,
   CornerDownRight,
 } from 'lucide-react';
 import {
   DUR,
   type OctaveMark,
-  type ScoreBlock,
+  type SangatiBlock,
   type ScoreUnit,
   type UnderlineLevel,
 } from '../types/score';
@@ -85,7 +82,7 @@ export interface SheetSangatiHandle {
 }
 
 interface SheetSangatiRowProps {
-  block: ScoreBlock;
+  block: SangatiBlock;
   index: number;
   totalBlocks: number;
   pattern: number[] | null;
@@ -94,11 +91,9 @@ interface SheetSangatiRowProps {
   sahityaScript: SahityaScript;
   isActiveBlock: boolean;
   pendingSyllable: string | null;
-  sectionLineCount?: number;
-  onCopySection?: () => void;
   onPlaceSyllable?: (blockIndex: number, flatIndex: number) => void;
   onActiveStateChange: (state: ActiveSangatiState) => void;
-  onChange: (nextBlock: ScoreBlock) => void;
+  onChange: (nextBlock: SangatiBlock) => void;
   onDuplicate: () => void;
   onInsertBelow: () => void;
   onMove: (delta: -1 | 1) => void;
@@ -155,8 +150,6 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
       sahityaScript,
       isActiveBlock,
       pendingSyllable,
-      sectionLineCount,
-      onCopySection,
       onPlaceSyllable,
       onActiveStateChange,
       onChange,
@@ -178,8 +171,6 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
     const [focusPos, setFocusPos] = useState(0);
     const [deletedUnderline, setDeletedUnderline] = useState<UnderlineLevel | null>(null);
     const [pendingSplit, setPendingSplit] = useState(false);
-    const [copiedSection, setCopiedSection] = useState(false);
-    const [showSectionInput, setShowSectionInput] = useState(false);
     const [showLabelInput, setShowLabelInput] = useState(false);
     const [showTrailingInput, setShowTrailingInput] = useState(false);
 
@@ -256,7 +247,7 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
       });
     }
 
-    function updateField<K extends keyof ScoreBlock>(field: K, value: ScoreBlock[K]) {
+    function updateField<K extends keyof SangatiBlock>(field: K, value: SangatiBlock[K]) {
       onChange({ ...block, [field]: value });
     }
 
@@ -720,62 +711,11 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
       -1,
     );
 
-    const hasSection = Boolean(block.section?.trim()) || showSectionInput;
     const hasLabel = Boolean(block.label?.trim()) || showLabelInput;
     const hasTrailing = Boolean(block.trailing_note?.trim()) || showTrailingInput;
 
-    function handleCopySectionClick() {
-      if (!onCopySection) return;
-      onCopySection();
-      setCopiedSection(true);
-      window.setTimeout(() => setCopiedSection(false), 1500);
-    }
-
     return (
       <div className="print-avoid-break group/sangati relative">
-        {/* Section Heading (editable inline in active script) */}
-        {(hasSection || onCopySection) && (
-          <div className="flex items-center justify-between gap-2 mt-4 mb-1.5">
-            {hasSection ? (
-              <input
-                value={formatSahityaForScript(block.section || '', sahityaScript)}
-                onChange={(e) =>
-                  updateField(
-                    'section',
-                    parseSahityaFromScript(e.target.value, sahityaScript) || undefined,
-                  )
-                }
-                onBlur={() => {
-                  if (!block.section?.trim()) setShowSectionInput(false);
-                }}
-                placeholder="Section heading (e.g. Pallavi)…"
-                className="text-base font-bold text-[#1F4B4C] dark:text-[#66C2C4] bg-transparent border-b border-transparent hover:border-[#D8CBAE] dark:hover:border-[#453E36] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none placeholder:font-normal placeholder:text-xs placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
-              />
-            ) : (
-              <span />
-            )}
-            {onCopySection && (
-              <button
-                type="button"
-                onClick={handleCopySectionClick}
-                title={`Copy all ${sectionLineCount ?? 1} line${(sectionLineCount ?? 1) === 1 ? '' : 's'} of this section in the active script`}
-                className="no-print font-sans opacity-0 group-hover/sangati:opacity-100 focus:opacity-100 transition-opacity flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-[#FBF7EC] dark:bg-[#25221D] text-[10px] font-medium text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
-              >
-                {copiedSection ? (
-                  <>
-                    <Check size={11} className="text-[#3F6B4A] dark:text-[#7FD197]" /> Copied
-                  </>
-                ) : (
-                  <>
-                    <ClipboardCopy size={11} /> Copy section
-                    {sectionLineCount && sectionLineCount > 1 ? ` (${sectionLineCount})` : ''}
-                  </>
-                )}
-              </button>
-            )}
-          </div>
-        )}
-
         {/* Optional Line Label */}
         {hasLabel && (
           <input
@@ -1292,16 +1232,6 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
 
           {/* Subtle Hover Action Rail (screen-only, never clutters the paper) */}
           <div className="no-print shrink-0 flex items-center gap-0.5 pt-2 opacity-0 group-hover/sangati:opacity-100 focus-within:opacity-100 transition-opacity">
-            {!hasSection && (
-              <button
-                type="button"
-                onClick={() => setShowSectionInput(true)}
-                title="Add section heading above this sangati (e.g. Anupallavi, Caraṇa)"
-                className="p-1 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
-              >
-                <Heading size={12} />
-              </button>
-            )}
             {!hasLabel && (
               <button
                 type="button"

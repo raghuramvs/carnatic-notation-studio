@@ -23,8 +23,21 @@ export interface ScoreUnit {
 
 export type ScoreCell = ScoreUnit[];
 
-export interface ScoreBlock {
-  /** Optional section header (e.g. "Pallavi", "Anupallavi", "Caraṇa") */
+export type HeadingLevel = 1 | 2;
+
+export interface HeadingBlock {
+  /** Discriminator for standalone document-hierarchy section headers */
+  kind: 'heading';
+  /** Heading depth: 1 = major section (H1, e.g. Pallavi), 2 = subsection (H2) */
+  level: HeadingLevel;
+  /** Heading text stored canonically in ISO 15919 */
+  text: string;
+}
+
+export interface SangatiBlock {
+  /** Optional discriminator (omitted by default for clean score.json output) */
+  kind?: 'sangati';
+  /** Legacy inline section field (automatically migrated to an H1 HeadingBlock on parse) */
   section?: string;
   /** Optional italic line label printed above the sangati */
   label?: string;
@@ -41,6 +54,16 @@ export interface ScoreBlock {
   sahitya_text?: string;
   /** Pipe-delimited cells across the āvarta */
   cells: ScoreCell[];
+}
+
+export type ScoreBlock = HeadingBlock | SangatiBlock;
+
+export function isHeadingBlock(block: ScoreBlock | undefined | null): block is HeadingBlock {
+  return Boolean(block && block.kind === 'heading');
+}
+
+export function isSangatiBlock(block: ScoreBlock | undefined | null): block is SangatiBlock {
+  return Boolean(block && block.kind !== 'heading');
 }
 
 export interface SahityaSection {

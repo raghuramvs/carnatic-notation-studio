@@ -1,5 +1,12 @@
-import type { SahityaSection, ScoreBlock, ScoreCell, ScoreUnit } from '../types/score';
+import {
+  isHeadingBlock,
+  type SahityaSection,
+  type ScoreBlock,
+  type ScoreCell,
+  type ScoreUnit,
+} from '../types/score';
 import { expandRestsInCell } from './freeTextGrid';
+import { getHeadingSubtreeRange } from './sectionHierarchy';
 import {
   getVisualRowSlicesForCells,
   isCycleBoundaryBefore,
@@ -37,18 +44,13 @@ export function formatAllSahityaAsText(
 }
 
 /**
- * Returns the slice of consecutive notation blocks belonging to the section
- * starting at `startIndex` (up to, but not including, the next block that
- * starts a new non-empty `section`).
+ * Returns the slice of blocks belonging to the section or subsection starting at
+ * `startIndex` (respecting H1 > H2 document hierarchy).
  */
 export function getNotationSectionBlocks(blocks: ScoreBlock[], startIndex: number): ScoreBlock[] {
   if (startIndex < 0 || startIndex >= blocks.length) return [];
-  const result: ScoreBlock[] = [blocks[startIndex]];
-  for (let i = startIndex + 1; i < blocks.length; i++) {
-    if (blocks[i].section && blocks[i].section!.trim().length > 0) break;
-    result.push(blocks[i]);
-  }
-  return result;
+  const { start, end } = getHeadingSubtreeRange(blocks, startIndex);
+  return blocks.slice(start, end);
 }
 
 function formatSwaraToken(glyph: string, unit: ScoreUnit): string {
@@ -124,6 +126,12 @@ export function formatNotationSectionAsText(
   const outLines: string[] = [];
 
   sectionBlocks.forEach((block, idx) => {
+    if (isHeadingBlock(block)) {
+      if (idx > 0) outLines.push('');
+      const headingText = formatSahityaForScript(block.text, script);
+      outLines.push(block.level === 2 ? `  ${headingText}` : headingText);
+      return;
+    }
     if (idx === 0 && block.section) {
       outLines.push(formatSahityaForScript(block.section, script));
     }

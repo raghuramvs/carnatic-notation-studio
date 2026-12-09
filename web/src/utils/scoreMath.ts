@@ -1,14 +1,20 @@
 import {
   DUR,
+  isHeadingBlock,
+  isSangatiBlock,
   REST_TOKEN,
   VALID_SWARAS,
   type CarnaticScore,
+  type HeadingBlock,
+  type HeadingLevel,
+  type SangatiBlock,
   type ScoreBlock,
   type ScoreCell,
   type ScoreUnit,
   type UnderlineLevel,
 } from '../types/score';
 import { computeTalaLayout } from './talaLayout';
+import { migrateLegacySectionHeaders } from './sectionHierarchy';
 
 export function deepClone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value));
@@ -59,12 +65,13 @@ export function getPatternArray(score: CarnaticScore): number[] {
   if (Array.isArray(score.cell_aksharas)) {
     return score.cell_aksharas;
   }
+  const firstSangati = score.blocks.find(isSangatiBlock);
   if (typeof score.cell_aksharas === 'number') {
-    const len = score.blocks[0]?.cells.length || 8;
+    const len = firstSangati?.cells.length || 8;
     return Array(len).fill(score.cell_aksharas);
   }
   if (typeof score.aksharas_per_cell === 'number') {
-    const len = score.blocks[0]?.cells.length || 8;
+    const len = firstSangati?.cells.length || 8;
     return Array(len).fill(score.aksharas_per_cell);
   }
   return [];
@@ -79,20 +86,23 @@ export function scaffoldCell(aksharas: number, fillChar = ','): ScoreCell {
   return Array.from({ length: count }, () => blankUnit(fillChar, 0));
 }
 
+export function scaffoldHeading(level: HeadingLevel = 1, text = ''): HeadingBlock {
+  return { kind: 'heading', level, text };
+}
+
 export function scaffoldBlock(
   pattern: number[],
-  options: { section?: string; number?: string | null; label?: string } = {},
-): ScoreBlock {
+  options: { number?: string | null; label?: string } = {},
+): SangatiBlock {
   const effectivePattern = pattern.length > 0 ? pattern : [1, 1, 1, 1, 1, 1, 1, 1];
   return {
-    ...(options.section ? { section: options.section } : {}),
     ...(options.label ? { label: options.label } : {}),
     number: options.number !== undefined ? options.number : '1',
     cells: effectivePattern.map((ak) => scaffoldCell(ak, ',')),
   };
 }
 
-export function scaffoldEduppuBridge(note = 'return to Pallavi'): ScoreBlock {
+export function scaffoldEduppuBridge(note = 'return to Pallavi'): SangatiBlock {
   return {
     number: null,
     close_bar: false,
@@ -134,7 +144,8 @@ export function createNewScore(params: {
       { section: 'Caraṇa', lines: [''] },
     ],
     blocks: [
-      scaffoldBlock(layout.linePattern, { section: 'Pallavi', number: '1' }),
+      scaffoldHeading(1, 'Pallavi'),
+      scaffoldBlock(layout.linePattern, { number: '1' }),
     ],
     notes: [],
   };
@@ -181,6 +192,7 @@ export function auditScore(score: CarnaticScore): ScoreAuditSummary {
   let unresolvedMarks = 0;
 
   for (const block of score.blocks) {
+    if (isHeadingBlock(block)) continue;
     const cyclePat = getExpectedPattern(score, block.cells.length);
     const layout = computeTalaLayout(cyclePat, score.cycles_per_line);
     // Eduppu bridge lines (close_bar === false) intentionally hold a fragment, not a full āvarta.
@@ -222,9 +234,13 @@ export function auditScore(score: CarnaticScore): ScoreAuditSummary {
 
 /**
  * Safely normalizes an untrusted JSON object into a valid CarnaticScore,
- * preserving full schema compatibility with `render_notation.py`.
+ * automatically migrating any legacy inline `block.section` headers into
+ * independent H1 `HeadingBlock` entries.
  */
-export function parseScoreJson(rawText: string): CarnaticScore {
+export function parseScoreJsonWithMigration(rawText: string): {
+  score: CarnaticScore;
+  migrated: boolean;
+} {
   const parsed = JSON.parse(rawText);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('JSON root must be an object.');
@@ -234,6 +250,15 @@ export function parseScoreJson(rawText: string): CarnaticScore {
   }
 
   const normalizedBlocks: ScoreBlock[] = parsed.blocks.map((b: Record<string, unknown>) => {
+    if (b && b.kind === 'heading') {
+      const lvl: HeadingLevel = Number(b.level) === 2 ? 2 : 1;
+      return {
+        kind: 'heading',
+        level: lvl,
+        text: typeof b.text === 'string' ? b.text : '',
+      } as HeadingBlock;
+    }
+
     const rawCells = Array.isArray(b.cells) ? b.cells : [[blankUnit()]];
     const cells: ScoreCell[] = rawCells.map((cell: unknown) => {
       if (!Array.isArray(cell) || cell.length === 0) return [blankUnit()];
@@ -254,7 +279,7 @@ export function parseScoreJson(rawText: string): CarnaticScore {
       });
     });
 
-    const block: ScoreBlock = { cells };
+    const block: SangatiBlock = { cells };
     if (typeof b.section === 'string' && b.section.length > 0) block.section = b.section;
     if (typeof b.label === 'string' && b.label.length > 0) block.label = b.label;
     if (b.number !== undefined) block.number = b.number as string | null;
@@ -264,6 +289,8 @@ export function parseScoreJson(rawText: string): CarnaticScore {
     }
     return block;
   });
+
+  const { blocks: migratedBlocks, migrated } = migrateLegacySectionHeaders(normalizedBlocks);
 
   const score: CarnaticScore = {
     title: typeof parsed.title === 'string' ? parsed.title : 'Untitled score',
@@ -284,11 +311,15 @@ export function parseScoreJson(rawText: string): CarnaticScore {
       : {}),
     ...(typeof parsed.grid_note === 'string' ? { grid_note: parsed.grid_note } : {}),
     sahitya: Array.isArray(parsed.sahitya) ? parsed.sahitya : [],
-    blocks: normalizedBlocks,
+    blocks: migratedBlocks,
     notes: Array.isArray(parsed.notes) ? parsed.notes : [],
   };
 
-  return score;
+  return { score, migrated };
+}
+
+export function parseScoreJson(rawText: string): CarnaticScore {
+  return parseScoreJsonWithMigration(rawText).score;
 }
 
 export function slugifyFilename(title: string, ext: 'json' | 'tex' | 'pdf'): string {

@@ -8,8 +8,16 @@ import {
   FolderPlus,
   Upload,
   Folder,
+  Heading1,
+  Heading2,
 } from 'lucide-react';
-import type { CarnaticScore, ScoreBlock } from './types/score';
+import {
+  isHeadingBlock,
+  isSangatiBlock,
+  type CarnaticScore,
+  type HeadingLevel,
+  type ScoreBlock,
+} from './types/score';
 import {
   auditScore,
   deepClone,
@@ -18,10 +26,18 @@ import {
   parseAllowedSwaras,
   scaffoldBlock,
   scaffoldEduppuBridge,
+  scaffoldHeading,
   slugifyFilename,
 } from './utils/scoreMath';
 import { computeTalaLayout } from './utils/talaLayout';
-import { formatNotationSectionAsText, getNotationSectionBlocks } from './utils/sectionText';
+import { formatNotationSectionAsText } from './utils/sectionText';
+import {
+  getHeadingChildCounts,
+  getVisibleBlockIndices,
+  shiftCollapsedOnInsert,
+  shiftCollapsedOnMove,
+  shiftCollapsedOnRemove,
+} from './utils/sectionHierarchy';
 import { renderScoreToLatex } from './utils/latexExport';
 import { useHistory } from './utils/useHistory';
 import { useTheme } from './utils/useTheme';
@@ -53,6 +69,7 @@ import { DiacriticBar } from './components/DiacriticBar';
 import { MetadataPanel } from './components/MetadataPanel';
 import { BlockCard } from './components/BlockCard';
 import { FreeTextBlockCard } from './components/FreeTextBlockCard';
+import { HeadingBlockCard } from './components/HeadingBlockCard';
 import { FullScoreView } from './components/FullScoreView';
 import { ScoreEditView } from './components/ScoreEditView';
 import { NewScoreModal } from './components/NewScoreModal';
@@ -72,12 +89,18 @@ function downloadText(filename: string, text: string, mime = 'application/json')
 function nextSangatiNumber(blocks: ScoreBlock[], afterIndex?: number): string {
   const slice = afterIndex !== undefined ? blocks.slice(0, afterIndex + 1) : blocks;
   for (let i = slice.length - 1; i >= 0; i--) {
-    const num = slice[i].number;
+    const b = slice[i];
+    if (isHeadingBlock(b)) {
+      // Starting fresh right after a section heading -> restart numbering at 1
+      return '1';
+    }
+    const num = b.number;
     if (num && /^\d+$/.test(num.trim())) {
       return String(Number(num.trim()) + 1);
     }
   }
-  return String(blocks.length + 1);
+  const sangatiCount = slice.filter(isSangatiBlock).length;
+  return String(sangatiCount + 1);
 }
 
 export default function App() {
@@ -96,6 +119,7 @@ export default function App() {
 
   const [viewMode, setViewMode] = useState<ViewMode>('freetext');
   const [sahityaScript, setSahityaScript] = useState<SahityaScript>('iso');
+  const [collapsedHeadings, setCollapsedHeadings] = useState<Set<number>>(() => new Set());
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -341,14 +365,32 @@ export default function App() {
     setLoadingDrive(true);
     setBannerMessage('');
     try {
-      const { score: loaded, scoreFileId } = await openProject(session.accessToken, project.id);
+      const { score: loaded, scoreFileId, migrated } = await openProject(
+        session.accessToken,
+        project.id,
+      );
       const hydratedProject: DriveProject = { ...project, scoreFileId };
       lastSavedSnapshotRef.current = JSON.stringify(loaded);
       resetScore(loaded);
+      setCollapsedHeadings(new Set());
       setActiveProject(hydratedProject);
       setLocalProjectName(null);
       setSaveStatus('saved');
       setProjects((prev) => prev.map((p) => (p.id === hydratedProject.id ? hydratedProject : p)));
+
+      // Silently overwrite legacy score.json in Drive when migrated to standalone heading blocks
+      if (migrated) {
+        saveProjectScore(session.accessToken, hydratedProject, loaded, rootFolderName)
+          .then((res) => {
+            setActiveProject((cur) => (cur?.id === hydratedProject.id ? res.project : cur));
+            setProjects((prev) =>
+              prev.map((p) => (p.id === hydratedProject.id ? res.project : p)),
+            );
+          })
+          .catch(() => {
+            // Non-blocking: normal auto-save will persist on next edit if background save fails
+          });
+      }
     } catch (err) {
       if (err instanceof DriveAuthError) {
         setSaveStatus('auth-expired');
@@ -422,24 +464,28 @@ export default function App() {
     setScore((prev) => {
       if (!prev) return prev;
       const blocks = deepClone(prev.blocks);
-      const copy = deepClone(blocks[bi]);
+      const source = blocks[bi];
+      if (isHeadingBlock(source)) return prev;
+      const copy = deepClone(source);
       delete copy.section;
       copy.number = nextSangatiNumber(blocks, bi);
       blocks.splice(bi + 1, 0, copy);
       return { ...prev, blocks };
     });
+    setCollapsedHeadings((prev) => shiftCollapsedOnInsert(prev, bi + 1));
   }
 
   function moveBlock(bi: number, delta: -1 | 1) {
+    const target = bi + delta;
     setScore((prev) => {
       if (!prev) return prev;
-      const target = bi + delta;
       if (target < 0 || target >= prev.blocks.length) return prev;
       const blocks = deepClone(prev.blocks);
       const [item] = blocks.splice(bi, 1);
       blocks.splice(target, 0, item);
       return { ...prev, blocks };
     });
+    setCollapsedHeadings((prev) => shiftCollapsedOnMove(prev, bi, target));
   }
 
   function insertBlockBelow(bi: number) {
@@ -452,6 +498,7 @@ export default function App() {
       blocks.splice(bi + 1, 0, fresh);
       return { ...prev, blocks };
     });
+    setCollapsedHeadings((prev) => shiftCollapsedOnInsert(prev, bi + 1));
   }
 
   function removeBlock(bi: number) {
@@ -462,6 +509,7 @@ export default function App() {
         blocks: prev.blocks.filter((_, i) => i !== bi),
       };
     });
+    setCollapsedHeadings((prev) => shiftCollapsedOnRemove(prev, bi));
   }
 
   function addNewLine() {
@@ -473,6 +521,28 @@ export default function App() {
       blocks.push(scaffoldBlock(layout.linePattern, { number: nextSangatiNumber(blocks) }));
       return { ...prev, blocks };
     });
+  }
+
+  function addHeading(level: HeadingLevel) {
+    setScore((prev) => {
+      if (!prev) return prev;
+      const blocks = deepClone(prev.blocks);
+      blocks.push(scaffoldHeading(level, ''));
+      return { ...prev, blocks };
+    });
+  }
+
+  function toggleHeadingCollapse(headingIdx: number) {
+    setCollapsedHeadings((prev) => {
+      const next = new Set(prev);
+      if (next.has(headingIdx)) next.delete(headingIdx);
+      else next.add(headingIdx);
+      return next;
+    });
+  }
+
+  function expandAllHeadings() {
+    setCollapsedHeadings(new Set());
   }
 
   function addEduppuBridge() {
@@ -672,6 +742,9 @@ export default function App() {
               allowedSwaras={allowedSwaras}
               sahityaScript={sahityaScript}
               canSaveToDrive={!session.isDevDemo}
+              collapsedHeadings={collapsedHeadings}
+              onToggleHeadingCollapse={toggleHeadingCollapse}
+              onExpandAllHeadings={expandAllHeadings}
               onChangeScore={setScore}
               onChangeSahityaScript={setSahityaScript}
               onUpdateBlock={updateBlock}
@@ -680,6 +753,7 @@ export default function App() {
               onMoveBlock={moveBlock}
               onRemoveBlock={removeBlock}
               onAddNewLine={addNewLine}
+              onAddHeading={addHeading}
               onAddEduppuBridge={addEduppuBridge}
               onDownloadLatex={() =>
                 downloadText(
@@ -771,80 +845,125 @@ export default function App() {
                 onChange={setScore}
               />
 
-              <div className="flex flex-col gap-4">
-                {score.blocks.map((block, bi) => {
-                  const startsSection = Boolean(block.section?.trim()) || bi === 0;
-                  const sectionLineCount = startsSection
-                    ? getNotationSectionBlocks(score.blocks, bi).length
-                    : undefined;
-                  const handleCopySection = startsSection
-                    ? () => {
-                        const text = formatNotationSectionAsText(
-                          score.blocks,
-                          bi,
-                          activeLayout,
-                          sahityaScript,
-                        );
-                        if (text) navigator.clipboard?.writeText(text);
-                      }
-                    : undefined;
+              <div className="flex flex-col gap-3.5">
+                {collapsedHeadings.size > 0 && (
+                  <div className="flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={expandAllHeadings}
+                      className="text-xs text-[#1F4B4C] dark:text-[#66C2C4] hover:underline cursor-pointer"
+                    >
+                      Expand all collapsed sections ({collapsedHeadings.size})
+                    </button>
+                  </div>
+                )}
 
-                  return viewMode === 'freetext' ? (
-                    <FreeTextBlockCard
-                      key={bi}
-                      block={block}
-                      index={bi}
-                      totalBlocks={score.blocks.length}
-                      pattern={getExpectedPattern(score, block.cells.length)}
-                      cyclesPerLine={score.cycles_per_line}
-                      allowedSwaras={allowedSwaras}
-                      sahityaHeader={score.sahitya}
-                      sahityaScript={sahityaScript}
-                      sectionLineCount={sectionLineCount}
-                      onCopySection={handleCopySection}
-                      onChange={(nb) => updateBlock(bi, nb)}
-                      onDuplicate={() => duplicateBlock(bi)}
-                      onMove={(d) => moveBlock(bi, d)}
-                      onInsertBelow={() => insertBlockBelow(bi)}
-                      onRemove={() => removeBlock(bi)}
-                    />
-                  ) : (
-                    <BlockCard
-                      key={bi}
-                      block={block}
-                      index={bi}
-                      totalBlocks={score.blocks.length}
-                      pattern={getExpectedPattern(score, block.cells.length)}
-                      cyclesPerLine={score.cycles_per_line}
-                      allowedSwaras={allowedSwaras}
-                      sahityaScript={sahityaScript}
-                      sectionLineCount={sectionLineCount}
-                      onCopySection={handleCopySection}
-                      onChange={(nb) => updateBlock(bi, nb)}
-                      onDuplicate={() => duplicateBlock(bi)}
-                      onMove={(d) => moveBlock(bi, d)}
-                      onInsertBelow={() => insertBlockBelow(bi)}
-                      onRemove={() => removeBlock(bi)}
-                    />
-                  );
-                })}
+                {(() => {
+                  const visibleIndices = getVisibleBlockIndices(score.blocks, collapsedHeadings);
+                  return score.blocks.map((block, bi) => {
+                    if (!visibleIndices.has(bi)) return null;
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    if (isHeadingBlock(block)) {
+                      const { sangatiCount, subsectionCount } = getHeadingChildCounts(
+                        score.blocks,
+                        bi,
+                      );
+                      return (
+                        <HeadingBlockCard
+                          key={bi}
+                          block={block}
+                          index={bi}
+                          totalBlocks={score.blocks.length}
+                          sahityaScript={sahityaScript}
+                          collapsed={collapsedHeadings.has(bi)}
+                          sangatiCount={sangatiCount}
+                          subsectionCount={subsectionCount}
+                          onToggleCollapse={() => toggleHeadingCollapse(bi)}
+                          onChange={(nb) => updateBlock(bi, nb)}
+                          onCopySection={() => {
+                            const text = formatNotationSectionAsText(
+                              score.blocks,
+                              bi,
+                              activeLayout,
+                              sahityaScript,
+                            );
+                            if (text) navigator.clipboard?.writeText(text);
+                          }}
+                          onInsertBelow={() => insertBlockBelow(bi)}
+                          onMove={(d) => moveBlock(bi, d)}
+                          onRemove={() => removeBlock(bi)}
+                        />
+                      );
+                    }
+
+                    return viewMode === 'freetext' ? (
+                      <FreeTextBlockCard
+                        key={bi}
+                        block={block}
+                        index={bi}
+                        totalBlocks={score.blocks.length}
+                        pattern={getExpectedPattern(score, block.cells.length)}
+                        cyclesPerLine={score.cycles_per_line}
+                        allowedSwaras={allowedSwaras}
+                        sahityaHeader={score.sahitya}
+                        sahityaScript={sahityaScript}
+                        onChange={(nb) => updateBlock(bi, nb)}
+                        onDuplicate={() => duplicateBlock(bi)}
+                        onMove={(d) => moveBlock(bi, d)}
+                        onInsertBelow={() => insertBlockBelow(bi)}
+                        onRemove={() => removeBlock(bi)}
+                      />
+                    ) : (
+                      <BlockCard
+                        key={bi}
+                        block={block}
+                        index={bi}
+                        totalBlocks={score.blocks.length}
+                        pattern={getExpectedPattern(score, block.cells.length)}
+                        cyclesPerLine={score.cycles_per_line}
+                        allowedSwaras={allowedSwaras}
+                        sahityaScript={sahityaScript}
+                        onChange={(nb) => updateBlock(bi, nb)}
+                        onDuplicate={() => duplicateBlock(bi)}
+                        onMove={(d) => moveBlock(bi, d)}
+                        onInsertBelow={() => insertBlockBelow(bi)}
+                        onRemove={() => removeBlock(bi)}
+                      />
+                    );
+                  });
+                })()}
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <button
                     type="button"
                     onClick={addNewLine}
-                    className="flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-[#D8CBAE] dark:border-[#453E36] text-sm text-[#7A6A4E] dark:text-[#A39684] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-white/60 dark:hover:bg-[#221F1B] transition-colors cursor-pointer"
+                    className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border-2 border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs font-medium text-[#7A6A4E] dark:text-[#A39684] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-white/60 dark:hover:bg-[#221F1B] transition-colors cursor-pointer"
                   >
-                    <Plus size={16} /> Add sangati line (
-                    {activeLayout.linePattern.length > 0 ? activeLayout.summary : 'tāla grid'})
+                    <Plus size={15} /> Add saṅgati
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => addHeading(1)}
+                    className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border-2 border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs font-medium text-[#1F4B4C] dark:text-[#66C2C4] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:bg-white/60 dark:hover:bg-[#221F1B] transition-colors cursor-pointer"
+                  >
+                    <Heading1 size={15} /> Add H1 heading
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => addHeading(2)}
+                    className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border-2 border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs font-medium text-[#A9762F] dark:text-[#D9A24E] hover:border-[#A9762F] dark:hover:border-[#D9A24E] hover:bg-white/60 dark:hover:bg-[#221F1B] transition-colors cursor-pointer"
+                  >
+                    <Heading2 size={15} /> Add H2 subheading
                   </button>
 
                   <button
                     type="button"
                     onClick={addEduppuBridge}
-                    className="flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-[#D8CBAE] dark:border-[#453E36] text-sm text-[#7A6A4E] dark:text-[#A39684] hover:border-[#A9762F] dark:hover:border-[#D9A24E] hover:text-[#A9762F] dark:hover:text-[#D9A24E] hover:bg-white/60 dark:hover:bg-[#221F1B] transition-colors cursor-pointer"
+                    className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border-2 border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs font-medium text-[#7A6A4E] dark:text-[#A39684] hover:border-[#A9762F] dark:hover:border-[#D9A24E] hover:text-[#A9762F] dark:hover:text-[#D9A24E] hover:bg-white/60 dark:hover:bg-[#221F1B] transition-colors cursor-pointer"
                   >
-                    <CornerDownRight size={15} /> Add eduppu bridge line (no closing ‖)
+                    <CornerDownRight size={14} /> Add eduppu bridge
                   </button>
                 </div>
               </div>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_SCORE } from '../data/sampleScore';
+import { isHeadingBlock, isSangatiBlock, type SangatiBlock } from '../types/score';
 import { isEmailAllowed, sha256Hex } from './allowlist';
 import { renderScoreToLatex, toLatexAccents } from './latexExport';
 import {
@@ -44,7 +45,8 @@ describe('scoreMath & auditScore', () => {
       avarohana: "S' D2 M1 G2 R2 S",
       cell_aksharas: [2],
     });
-    abhogi.blocks[0].cells = [
+    const firstSangati = abhogi.blocks.find(isSangatiBlock)!;
+    firstSangati.cells = [
       [
         { n: 'P', u: 1, oct: '', syl: 'pa' }, // invalid in Ābhōgi
         { n: 'N', u: 1, oct: '', syl: 'ni' }, // invalid in Ābhōgi
@@ -75,12 +77,14 @@ describe('scoreMath & auditScore', () => {
     expect(audit.badCells).toBe(0);
   });
 
-  it('round-trips score.json cleanly via parseScoreJson', () => {
+  it('round-trips score.json cleanly via parseScoreJson and migrates legacy inline sections', () => {
     const serialized = JSON.stringify(SAMPLE_SCORE);
     const parsed = parseScoreJson(serialized);
     expect(parsed.title).toBe(SAMPLE_SCORE.title);
-    expect(parsed.blocks.length).toBe(SAMPLE_SCORE.blocks.length);
-    expect(parsed.blocks[0].cells[0][0].n).toBe(',');
+    // SAMPLE_SCORE had legacy `section: "Pallavi"` on block 0 -> migrated into standalone H1 + 2 sangatis
+    expect(parsed.blocks.length).toBe(3);
+    expect(isHeadingBlock(parsed.blocks[0])).toBe(true);
+    expect((parsed.blocks[1] as SangatiBlock).cells[0][0].n).toBe(',');
   });
 });
 
@@ -136,7 +140,8 @@ describe('latexExport parity with render_notation.py', () => {
       cell_aksharas: [2, 4],
     });
     // Auto layout creates 2 cycles (4 cells) with \dpipe between cell 2 and cell 3
-    expect(rupaka.blocks[0].cells.length).toBe(4);
+    const rupakaSangati = rupaka.blocks.find(isSangatiBlock)!;
+    expect(rupakaSangati.cells.length).toBe(4);
     const rupakaTex = renderScoreToLatex(rupaka);
     expect(rupakaTex).toContain(
       '\\dpipe\\sw{1.0000}{,}\\sw{1.0000}{,}\\pipe\\sw{1.0000}{,}\\sw{1.0000}{,}\\sw{1.0000}{,}\\sw{1.0000}{,}\\dpipe\\sw{1.0000}{,}\\sw{1.0000}{,}\\pipe',
@@ -166,11 +171,12 @@ describe('latexExport parity with render_notation.py', () => {
       cell_aksharas: [2, 4],
     });
     // Expand sangati 1 to 4 complete āvartanas (8 cells = 24 aksharas)
-    rupaka.blocks[0].cells = [
-      ...rupaka.blocks[0].cells,
-      ...rupaka.blocks[0].cells.map((c) => c.map((u) => ({ ...u }))),
+    const sangati = rupaka.blocks.find(isSangatiBlock)!;
+    sangati.cells = [
+      ...sangati.cells,
+      ...sangati.cells.map((c) => c.map((u) => ({ ...u }))),
     ];
-    expect(rupaka.blocks[0].cells.length).toBe(8);
+    expect(sangati.cells.length).toBe(8);
 
     // Balanced regardless of rendering wrap (auto=2, 1, or 4 cycles/line)
     expect(auditScore(rupaka).badCells).toBe(0);
@@ -207,12 +213,31 @@ describe('latexExport parity with render_notation.py', () => {
     ];
 
     const parsed = parseScoreJson(JSON.stringify(score));
-    expect(parsed.blocks[0].cells[0][2].brk).toBe(true);
+    expect((parsed.blocks[0] as SangatiBlock).cells[0][2].brk).toBe(true);
 
     const tex = renderScoreToLatex(parsed);
     expect(tex).toContain(
       '\\uline{\\sw{0.5000}{S}\\sw{0.5000}{R}}\\,\\uline{\\sw{0.5000}{G}\\sw{0.5000}{P}}',
     );
+  });
+
+  it('emits \\secthead for H1 and \\subsecthead for H2 standalone heading blocks in LaTeX', () => {
+    const score = createNewScore({
+      title: 'Hierarchy LaTeX Test',
+      raga: 'Mōhanam',
+      tala: 'Ādi',
+      arohana: "S R2 G3 P D2 S'",
+      avarohana: "S' D2 P G3 R2 S",
+      cell_aksharas: [4, 2, 2],
+    });
+    score.blocks = [
+      { kind: 'heading', level: 1, text: 'Caraṇa' },
+      { kind: 'heading', level: 2, text: '1st Kāla' },
+      { number: '1', cells: [[{ n: 'S', u: 0, oct: '', syl: 'sa' }]] },
+    ];
+    const tex = renderScoreToLatex(score);
+    expect(tex).toContain('\\secthead{Cara\\d{n}a}');
+    expect(tex).toContain('\\subsecthead{1st K\\=ala}');
   });
 });
 
