@@ -8,6 +8,7 @@ import {
   flattenBlockForFreeText,
   resolveInheritedUnderline,
   setOctaveInRange,
+  setSubscriptInRange,
   snapUnitsToGrid,
   splitOrJoinUnderlineRange,
   toggleUnderlineBreakAt,
@@ -213,5 +214,24 @@ describe('freeTextGrid — snap to grid & conformance', () => {
     // Resetting underline to 0 clears any stale brk flag
     const cleared = adjustUnderlinesInRange(split, 0, 4, -1);
     expect(cleared.every((u) => u.u === 0 && !u.brk)).toBe(true);
+  });
+
+  it('sets, toggles off, and clears swarasthana subscripts while ignoring commas', () => {
+    const units = makeUnits('ND,N');
+    const subbed = setSubscriptInRange(units, 0, 3, '1');
+    expect(subbed.map((u) => u.sub)).toEqual(['1', '1', undefined, undefined]);
+
+    // Applying the same subscript again toggles it off
+    const toggledOff = setSubscriptInRange(subbed, 0, 2, '1');
+    expect(toggledOff.map((u) => u.sub)).toEqual([undefined, undefined, undefined, undefined]);
+
+    // Switching to a different subscript updates without clearing first
+    const switched = setSubscriptInRange(subbed, 0, 1, '3');
+    expect(switched[0].sub).toBe('3');
+    expect(switched[1].sub).toBe('1');
+
+    // Empty string clears subscripts across range
+    const cleared = setSubscriptInRange(switched, 0, 4, '');
+    expect(cleared.every((u) => u.sub === undefined)).toBe(true);
   });
 });

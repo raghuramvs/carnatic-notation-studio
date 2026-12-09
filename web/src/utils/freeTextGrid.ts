@@ -520,6 +520,44 @@ export function setOctaveInRange(
 }
 
 /**
+ * Sets or toggles a swarasthāna subscript (`"1"`, `"2"`, `"3"`, or `""` to clear)
+ * on swara notes in `[start, end)`. Commas `,` and rests never take subscripts.
+ * When `sub` is non-empty and every swara in the range already carries that exact
+ * subscript, clears it (toggle behavior).
+ */
+export function setSubscriptInRange(
+  units: ScoreUnit[],
+  start: number,
+  end: number,
+  sub: string,
+): ScoreUnit[] {
+  const next = deepClone(units);
+  const s = Math.max(0, start);
+  const e = Math.min(next.length, end);
+
+  const swaraIndices: number[] = [];
+  for (let i = s; i < e; i++) {
+    if (next[i].n !== ',' && !isRestToken(next[i].n)) {
+      swaraIndices.push(i);
+    }
+  }
+  if (swaraIndices.length === 0) return next;
+
+  const trimmed = sub.trim();
+  const shouldClear =
+    !trimmed || swaraIndices.every((idx) => (next[idx].sub ?? '') === trimmed);
+
+  for (const idx of swaraIndices) {
+    if (shouldClear) {
+      delete next[idx].sub;
+    } else {
+      next[idx].sub = trimmed;
+    }
+  }
+  return next;
+}
+
+/**
  * Builds the plain-text sahitya representation for a block.
  */
 export function getBlockSahityaText(block: SangatiBlock): string {

@@ -259,6 +259,83 @@ export function parseSwaraKeyEvent(key: string): string[] {
   return parseSwaraInputStream(key);
 }
 
+/**
+ * Converts ASCII digits (`"1"`, `"2"`, `"3"`) in a swara subscript into
+ * crisp Unicode subscript characters (`"₁"`, `"₂"`, `"₃"`).
+ */
+export function formatSubscriptUnicode(sub?: string): string {
+  if (!sub) return '';
+  let out = '';
+  for (const ch of sub) {
+    out += DIGIT_TO_SUB[ch] ?? ch;
+  }
+  return out;
+}
+
+export interface ParsedSwaraToken {
+  n: string;
+  sub?: string;
+}
+
+/**
+ * Parses a swara stream in Latin (`S R2 G3 M1 P D1 N3`), Kannada (`ಸ ರಿ₂ ಗ₃ ನೀ₃`),
+ * or Devanagari (`स रि₂ ग₃ नी₃`), capturing optional swarasthāna subscripts (`1`–`3`
+ * or `₁`–`₃`) attached to each swara while expanding Indic long vowels to
+ * `[{ n, sub }, { n: ',' }]`.
+ */
+export function parseSwaraStreamWithSubscripts(raw: string): ParsedSwaraToken[] {
+  const out: ParsedSwaraToken[] = [];
+  let i = 0;
+
+  const readSubscript = (): string | undefined => {
+    if (i >= raw.length) return undefined;
+    const ch = raw[i];
+    if (ch === '1' || ch === '2' || ch === '3') {
+      i += 1;
+      return ch;
+    }
+    if (SUB_TO_DIGIT[ch]) {
+      i += 1;
+      return SUB_TO_DIGIT[ch];
+    }
+    return undefined;
+  };
+
+  while (i < raw.length) {
+    let matched = false;
+    for (const [glyph, canonical] of INDIC_SWARA_PARSE_TABLE) {
+      if (raw.startsWith(glyph, i)) {
+        i += glyph.length;
+        const isCommaOnly = canonical.length === 1 && canonical[0] === ',';
+        const sub = isCommaOnly ? undefined : readSubscript();
+        canonical.forEach((tok, idx) => {
+          out.push(idx === 0 && sub ? { n: tok, sub } : { n: tok });
+        });
+        matched = true;
+        break;
+      }
+    }
+    if (matched) continue;
+
+    const ch = raw[i];
+    if (ch === ',') {
+      out.push({ n: ',' });
+      i += 1;
+    } else {
+      const upper = ch.toUpperCase();
+      if (VALID_SWARAS.has(upper)) {
+        i += 1;
+        const sub = readSubscript();
+        out.push(sub ? { n: upper, sub } : { n: upper });
+      } else {
+        i += 1;
+      }
+    }
+  }
+
+  return out;
+}
+
 // =========================================================================
 // Invertible Ārōhaṇa / Avarōhaṇa scale transliteration
 //   e.g. "S R2 G2 M1 D2 S'" <-> "ಸ ರಿ₂ ಗ₂ ಮ₁ ಧ₂ ಸ'" <-> "स रि₂ ग₂ म₁ ध₂ स'"

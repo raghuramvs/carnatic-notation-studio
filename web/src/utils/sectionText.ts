@@ -13,7 +13,7 @@ import {
   type TalaLineLayout,
 } from './talaLayout';
 import { formatSahityaForScript, type SahityaScript } from './transliteration';
-import { buildCellDisplayTokens } from './swaraScript';
+import { buildCellDisplayTokens, formatSubscriptUnicode } from './swaraScript';
 
 /**
  * Formats a single running-lyrics Sāhitya section into plain text in the active script.
@@ -55,9 +55,10 @@ export function getNotationSectionBlocks(blocks: ScoreBlock[], startIndex: numbe
 
 function formatSwaraToken(glyph: string, unit: ScoreUnit): string {
   if (unit.n === ',') return ',';
-  if (unit.oct === '.') return `${glyph}.`;
-  if (unit.oct === "'") return `${glyph}'`;
-  return glyph;
+  const base = unit.sub ? `${glyph}${formatSubscriptUnicode(unit.sub)}` : glyph;
+  if (unit.oct === '.') return `${base}.`;
+  if (unit.oct === "'") return `${base}'`;
+  return base;
 }
 
 function formatCellText(cell: ScoreCell, script: SahityaScript): { swara: string; sahitya: string } {

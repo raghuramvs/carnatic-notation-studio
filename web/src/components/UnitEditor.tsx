@@ -4,6 +4,7 @@ import {
   OCT_LABEL,
   OCT_ORDER,
   REST_TOKEN,
+  SUBSCRIPT_OPTIONS,
   UL_ORDER,
   VALID_SWARAS,
   type ScoreUnit,
@@ -17,9 +18,10 @@ import {
   type SahityaScript,
 } from '../utils/transliteration';
 import {
+  formatSubscriptUnicode,
   formatSwaraGlyph,
   getSwaraFontClass,
-  parseSwaraInputStream,
+  parseSwaraStreamWithSubscripts,
 } from '../utils/swaraScript';
 
 interface UnitEditorProps {
@@ -57,8 +59,35 @@ export function UnitEditor({
   const swaraAttr = `b${blockIndex}-c${cellIndex}-u${unitIndex}-n`;
   const sylAttr = `b${blockIndex}-c${cellIndex}-u${unitIndex}-syl`;
 
+  function toggleSubscript(sub: string) {
+    if (unit.n === ',' || unit.n === REST_TOKEN) return;
+    const nextUnit: ScoreUnit = { ...unit };
+    if (!sub || nextUnit.sub === sub) {
+      delete nextUnit.sub;
+    } else {
+      nextUnit.sub = sub;
+    }
+    onChange(nextUnit);
+  }
+
   function handleSwaraKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.metaKey || e.ctrlKey) return;
+    if (e.altKey) {
+      if (e.code === 'Digit1' || e.key === '1') {
+        e.preventDefault();
+        toggleSubscript('1');
+      } else if (e.code === 'Digit2' || e.key === '2') {
+        e.preventDefault();
+        toggleSubscript('2');
+      } else if (e.code === 'Digit3' || e.key === '3') {
+        e.preventDefault();
+        toggleSubscript('3');
+      } else if (e.code === 'Digit0' || e.key === '0') {
+        e.preventDefault();
+        toggleSubscript('');
+      }
+      return;
+    }
 
     const key = e.key;
 
@@ -123,12 +152,16 @@ export function UnitEditor({
     }
     if (key === ',') {
       e.preventDefault();
-      onChange({ ...unit, n: ',', oct: '' });
+      const nextUnit: ScoreUnit = { ...unit, n: ',', oct: '' };
+      delete nextUnit.sub;
+      onChange(nextUnit);
       return;
     }
     if (upper === 'X') {
       e.preventDefault();
-      onChange({ ...unit, n: REST_TOKEN, oct: '' });
+      const nextUnit: ScoreUnit = { ...unit, n: REST_TOKEN, oct: '' };
+      delete nextUnit.sub;
+      onChange(nextUnit);
       return;
     }
     if (key === '?') {
@@ -184,19 +217,32 @@ export function UnitEditor({
 
       <input
         data-nav={swaraAttr}
-        value={formatSwaraGlyph(displayNoteToken(unit.n), sahityaScript, false)}
+        value={`${formatSwaraGlyph(displayNoteToken(unit.n), sahityaScript, false)}${
+          unit.sub ? formatSubscriptUnicode(unit.sub) : ''
+        }`}
         onKeyDown={handleSwaraKeyDown}
         onChange={(e) => {
           const val = e.target.value.trim();
           if (val === '×' || val.toLowerCase() === 'x') {
-            onChange({ ...unit, n: REST_TOKEN, oct: '' });
+            const nextUnit: ScoreUnit = { ...unit, n: REST_TOKEN, oct: '' };
+            delete nextUnit.sub;
+            onChange(nextUnit);
           } else {
-            const parsed = parseSwaraInputStream(val);
+            const parsed = parseSwaraStreamWithSubscripts(val);
             if (parsed.length > 0) {
               const first = parsed[0];
-              onChange({ ...unit, n: first, oct: first === ',' ? '' : unit.oct });
+              const nextUnit: ScoreUnit = {
+                ...unit,
+                n: first.n,
+                oct: first.n === ',' ? '' : unit.oct,
+              };
+              if (first.n !== ',' && first.sub) nextUnit.sub = first.sub;
+              else delete nextUnit.sub;
+              onChange(nextUnit);
             } else {
-              onChange({ ...unit, n: val.slice(0, 2) || ',' });
+              const nextUnit: ScoreUnit = { ...unit, n: val.slice(0, 2) || ',' };
+              if (nextUnit.n === ',') delete nextUnit.sub;
+              onChange(nextUnit);
             }
           }
         }}
@@ -224,6 +270,27 @@ export function UnitEditor({
           </button>
         ))}
       </div>
+
+      {unit.n !== ',' && unit.n !== REST_TOKEN && (
+        <div className="flex gap-0.5">
+          {SUBSCRIPT_OPTIONS.map((num) => (
+            <button
+              type="button"
+              tabIndex={-1}
+              key={num}
+              title={`Subscript ${num} (Alt+${num}) — click again to clear`}
+              onClick={() => toggleSubscript(num)}
+              className={`text-[9px] w-4 h-4 rounded-xs flex items-center justify-center leading-none font-semibold cursor-pointer ${
+                unit.sub === num
+                  ? 'bg-[#A9762F] text-white'
+                  : 'bg-[#F1E9D6] dark:bg-[#2B2722] text-[#8A7A5C] dark:text-[#9E9281] hover:bg-[#E4D9C2] dark:hover:bg-[#38332C]'
+              }`}
+            >
+              {formatSubscriptUnicode(num)}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="flex items-center gap-0.5 w-full">
         <button

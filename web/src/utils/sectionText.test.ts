@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_SCORE } from '../data/sampleScore';
+import type { ScoreBlock } from '../types/score';
 import { renderScoreToLatex } from './latexExport';
 import { createNewScore, parseScoreJson } from './scoreMath';
 import {
@@ -85,5 +86,34 @@ describe('composer field support', () => {
 
     const tex = renderScoreToLatex(score);
     expect(tex).toContain('Composer: Muttusv\\=ami D\\={\\i}k\\d{s}itar\\\\');
+  });
+
+  it('renders Unicode swara subscripts when copying notation sections across scripts', () => {
+    const blocks: ScoreBlock[] = [
+      { kind: 'heading', level: 1, text: 'Pallavi' },
+      {
+        number: '1',
+        cells: [
+          [
+            { n: 'D', u: 0, oct: '', syl: 'da', sub: '1' },
+            { n: 'N', u: 0, oct: '.', syl: 'ni', sub: '3' },
+            { n: ',', u: 0, oct: '', syl: '' },
+          ],
+        ],
+      },
+    ];
+    const layout = computeTalaLayout([3], null);
+
+    const isoText = formatNotationSectionAsText(blocks, 0, layout, 'iso');
+    expect(isoText).toContain('D₁');
+    expect(isoText).toContain('N₃.');
+
+    const knText = formatNotationSectionAsText(blocks, 0, layout, 'kn');
+    expect(knText).toContain('ಧ₁');
+    expect(knText).toContain('ನೀ₃.');
+
+    const devaText = formatNotationSectionAsText(blocks, 0, layout, 'deva');
+    expect(devaText).toContain('ध₁');
+    expect(devaText).toContain('नी₃.');
   });
 });

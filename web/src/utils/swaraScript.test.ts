@@ -3,10 +3,12 @@ import type { ScoreCell, ScoreUnit } from '../types/score';
 import {
   buildCellDisplayTokens,
   formatScaleForScript,
+  formatSubscriptUnicode,
   formatSwaraGlyph,
   parseScaleFromScript,
   parseSwaraInputStream,
   parseSwaraKeyEvent,
+  parseSwaraStreamWithSubscripts,
 } from './swaraScript';
 
 function u(
@@ -175,5 +177,31 @@ describe('swaraScript — invertible Kannada & Devanagari swara rendering', () =
     expect(parseSwaraKeyEvent('ಸ')).toEqual(['S']);
     expect(parseSwaraKeyEvent('ಸಾ')).toEqual(['S', ',']);
     expect(parseSwaraKeyEvent('सा')).toEqual(['S', ',']);
+  });
+
+  it('parses swarasthana subscripts in Latin, Kannada, and Devanagari streams (preserving long vowels)', () => {
+    expect(parseSwaraStreamWithSubscripts('S R2 G3 M1 P D1 N3')).toEqual([
+      { n: 'S' },
+      { n: 'R', sub: '2' },
+      { n: 'G', sub: '3' },
+      { n: 'M', sub: '1' },
+      { n: 'P' },
+      { n: 'D', sub: '1' },
+      { n: 'N', sub: '3' },
+    ]);
+
+    expect(parseSwaraStreamWithSubscripts('ಧ₁ ನೀ₃')).toEqual([
+      { n: 'D', sub: '1' },
+      { n: 'N', sub: '3' },
+      { n: ',' },
+    ]);
+
+    expect(parseSwaraStreamWithSubscripts('ध₁ नी₃')).toEqual([
+      { n: 'D', sub: '1' },
+      { n: 'N', sub: '3' },
+      { n: ',' },
+    ]);
+
+    expect(formatSubscriptUnicode('123')).toBe('₁₂₃');
   });
 });

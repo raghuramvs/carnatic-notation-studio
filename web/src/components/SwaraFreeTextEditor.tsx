@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   DUR,
+  SUBSCRIPT_OPTIONS,
   type OctaveMark,
   type ScoreUnit,
   type UnderlineLevel,
@@ -24,6 +25,7 @@ import {
   formatNum,
   resolveInheritedUnderline,
   setOctaveInRange,
+  setSubscriptInRange,
   setUnderlineInRange,
   snapUnitsToGrid,
   splitOrJoinUnderlineRange,
@@ -48,8 +50,8 @@ import {
   formatSwaraGlyph,
   getSwaraFontClass,
   isIndicSwaraScript,
-  parseSwaraInputStream,
   parseSwaraKeyEvent,
+  parseSwaraStreamWithSubscripts,
 } from '../utils/swaraScript';
 
 interface SwaraFreeTextEditorProps {
@@ -284,6 +286,23 @@ export function SwaraFreeTextEditor({
     containerRef.current?.focus();
   }
 
+  function applySubscript(sub: string) {
+    const range = getFormatRange();
+    if (!range) return;
+    onChange(setSubscriptInRange(units, range[0], range[1], sub));
+    containerRef.current?.focus();
+  }
+
+  const activeSubscript = useMemo(() => {
+    const range = getFormatRange();
+    if (!range) return '';
+    const swaras = units.slice(range[0], range[1]).filter((u) => u.n !== ',');
+    if (swaras.length === 0) return '';
+    const first = swaras[0].sub ?? '';
+    return first && swaras.every((u) => (u.sub ?? '') === first) ? first : '';
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasSelection, selStart, selEnd, clampedFocus, units, tokenBoundaries]);
+
   function applySplitOrJoinUnderline() {
     if (hasSelection) {
       onChange(splitOrJoinUnderlineRange(units, selStart, selEnd));
@@ -335,15 +354,16 @@ export function SwaraFreeTextEditor({
   }
 
   function insertTextAtCaret(raw: string) {
-    const acceptedChars = parseSwaraInputStream(raw);
-    if (acceptedChars.length === 0) return;
+    const accepted = parseSwaraStreamWithSubscripts(raw);
+    if (accepted.length === 0) return;
 
     const inheritedU = resolveInheritedUnderline(units, selStart, selEnd, deletedUnderline);
-    const newUnits: ScoreUnit[] = acceptedChars.map((n, idx) => ({
-      n,
+    const newUnits: ScoreUnit[] = accepted.map((tok, idx) => ({
+      n: tok.n,
       u: inheritedU,
       oct: '',
       syl: '',
+      ...(tok.sub ? { sub: tok.sub } : {}),
       ...(idx === 0 && pendingSplit && inheritedU > 0 ? { brk: true } : {}),
     }));
 
@@ -423,7 +443,7 @@ export function SwaraFreeTextEditor({
         e.preventDefault();
         const text = units
           .slice(selStart, selEnd)
-          .map((u) => u.n)
+          .map((u) => (u.sub ? `${u.n}${u.sub}` : u.n))
           .join(' ');
         navigator.clipboard?.writeText(text);
         return;
@@ -431,7 +451,29 @@ export function SwaraFreeTextEditor({
       return;
     }
 
-    if (e.altKey) return;
+    if (e.altKey) {
+      if (e.code === 'Digit1' || e.key === '1') {
+        e.preventDefault();
+        applySubscript('1');
+        return;
+      }
+      if (e.code === 'Digit2' || e.key === '2') {
+        e.preventDefault();
+        applySubscript('2');
+        return;
+      }
+      if (e.code === 'Digit3' || e.key === '3') {
+        e.preventDefault();
+        applySubscript('3');
+        return;
+      }
+      if (e.code === 'Digit0' || e.key === '0') {
+        e.preventDefault();
+        applySubscript('');
+        return;
+      }
+      return;
+    }
 
     switch (e.key) {
       case 'ArrowLeft':
@@ -708,7 +750,14 @@ export function SwaraFreeTextEditor({
                     <circle cx="2" cy="2" r="1.75" fill="currentColor" />
                   </svg>
                 )}
-                <span>{tok.text}</span>
+                <span>
+                  {tok.text}
+                  {unit.sub && (
+                    <sub className="text-[9px] leading-none font-sans font-semibold align-baseline relative top-[2px] ml-[0.5px]">
+                      {unit.sub}
+                    </sub>
+                  )}
+                </span>
                 {unit.oct === '.' && (
                   <svg
                     aria-hidden="true"
@@ -985,6 +1034,36 @@ export function SwaraFreeTextEditor({
                 <span className="font-mono leading-none">Ṡ</span>
                 <span className="text-[10px] opacity-75">above</span>
               </button>
+            </div>
+
+            <div
+              className="flex items-center gap-0.5 bg-[#FAF5EA] dark:bg-[#25221D] border border-[#E4D9C2] dark:border-[#36312A] rounded-md p-0.5"
+              role="group"
+              aria-label="Swarasthāna subscript"
+            >
+              <span className="text-[10px] text-[#8A7A5C] dark:text-[#9E9281] px-1 select-none">
+                Sub
+              </span>
+              {SUBSCRIPT_OPTIONS.map((num) => {
+                const isActive = activeSubscript === num;
+                return (
+                  <button
+                    key={num}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => applySubscript(num)}
+                    title={`Swarasthāna subscript ${num} (Alt+${num}) — click again to clear`}
+                    className={`px-1.5 py-1 rounded-xs text-[11px] font-sans font-semibold leading-none transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
+                        : 'text-[#2A2420] dark:text-[#EFEAE0] hover:bg-[#1F4B4C] dark:hover:bg-[#276466] hover:text-white'
+                    }`}
+                  >
+                    <span className="opacity-65 text-[10px]">n</span>
+                    <sub className="text-[9px]">{num}</sub>
+                  </button>
+                );
+              })}
             </div>
 
             {isPlacing ? (

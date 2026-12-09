@@ -239,6 +239,41 @@ describe('latexExport parity with render_notation.py', () => {
     expect(tex).toContain('\\secthead{Cara\\d{n}a}');
     expect(tex).toContain('\\subsecthead{1st K\\=ala}');
   });
+
+  it('round-trips swara subscripts through JSON and emits \\textsubscript in LaTeX', () => {
+    const score = createNewScore({
+      title: 'Bhairavi Subscript Test',
+      raga: 'Bhairavi',
+      tala: 'Ādi',
+      arohana: "S R2 G2 M1 P D2 N2 S'",
+      avarohana: "S' N2 D1 P M1 G2 R2 S",
+      cell_aksharas: [4, 2, 2],
+    });
+    score.blocks = [
+      {
+        number: '1',
+        cells: [
+          [
+            { n: 'P', u: 0, oct: '', syl: 'pa' },
+            { n: 'D', u: 0, oct: '', syl: 'da', sub: '2' },
+            { n: 'N', u: 0, oct: '.', syl: 'ni', sub: '3' },
+            { n: ',', u: 0, oct: '', syl: '', sub: '1' },
+          ],
+        ],
+      },
+    ];
+
+    const parsed = parseScoreJson(JSON.stringify(score));
+    const b0 = parsed.blocks[0] as SangatiBlock;
+    expect(b0.cells[0][1].sub).toBe('2');
+    expect(b0.cells[0][2].sub).toBe('3');
+    // Commas never preserve subscripts
+    expect(b0.cells[0][3].sub).toBeUndefined();
+
+    const tex = renderScoreToLatex(parsed);
+    expect(tex).toContain('\\sw{1.0000}{D\\textsubscript{2}}');
+    expect(tex).toContain('\\sw{1.0000}{\\mandra{N}\\textsubscript{3}}');
+  });
 });
 
 describe('allowlist verification', () => {

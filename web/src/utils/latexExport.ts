@@ -151,9 +151,13 @@ export function toLatexAccents(input: string): string {
 function formatSwara(note: ScoreUnit): string {
   const ch = note.n;
   if (ch === ',') return ',';
-  if (note.oct === '.') return `\\mandra{${ch}}`;
-  if (note.oct === "'") return `\\tara{${ch}}`;
-  return ch;
+  let base = ch;
+  if (note.oct === '.') base = `\\mandra{${ch}}`;
+  else if (note.oct === "'") base = `\\tara{${ch}}`;
+  if (note.sub) {
+    return `${base}\\textsubscript{${toLatexAccents(note.sub)}}`;
+  }
+  return base;
 }
 
 function renderRow(

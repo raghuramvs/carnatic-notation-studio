@@ -32,6 +32,7 @@ import {
   formatNum,
   resolveInheritedUnderline,
   setOctaveInRange,
+  setSubscriptInRange,
   setUnderlineInRange,
   snapUnitsToGrid,
   splitOrJoinUnderlineRange,
@@ -56,8 +57,8 @@ import {
   formatSwaraGlyph,
   getSwaraFontClass,
   isIndicSwaraScript,
-  parseSwaraInputStream,
   parseSwaraKeyEvent,
+  parseSwaraStreamWithSubscripts,
 } from '../utils/swaraScript';
 
 export interface ActiveSangatiState {
@@ -65,6 +66,7 @@ export interface ActiveSangatiState {
   mode: 'swara' | 'syl';
   selectedCount: number;
   pendingSplit: boolean;
+  activeSubscript: string;
   activeSylIndex: number | null;
   activeSylSwara: string;
   totalDuration: number;
@@ -80,6 +82,7 @@ export interface SheetSangatiHandle {
   applyUnderlineLevel: (level: UnderlineLevel) => void;
   applySplitOrJoin: () => void;
   applyOctave: (oct: OctaveMark) => void;
+  applySubscript: (sub: string) => void;
   nudgeSyl: (delta: -1 | 1) => void;
   rippleSyl: (delta: -1 | 1) => void;
   focusSwara: () => void;
@@ -210,44 +213,6 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
       return () => window.removeEventListener('mouseup', onMouseUp);
     }, []);
 
-    // Report live focus/conformance state up to the single unified sticky toolbar
-    useEffect(() => {
-      if (!isActiveBlock && !swaraFocused && activeSylIndex === null) return;
-      onActiveStateChange({
-        blockIndex: index,
-        mode: activeSylIndex !== null ? 'syl' : 'swara',
-        selectedCount,
-        pendingSplit,
-        activeSylIndex,
-        activeSylSwara:
-          activeSylIndex !== null && units[activeSylIndex]
-            ? formatSwaraGlyph(units[activeSylIndex].n, sahityaScript)
-            : '',
-        totalDuration: snap.totalDuration,
-        expectedCycleDuration: snap.expectedCycleDuration,
-        activeCycles: snap.activeCycles,
-        canSnapCleanly: snap.canSnapCleanly,
-        nonconformantCellCount,
-        isBridge,
-      });
-    }, [
-      isActiveBlock,
-      swaraFocused,
-      activeSylIndex,
-      index,
-      selectedCount,
-      pendingSplit,
-      units,
-      sahityaScript,
-      snap.totalDuration,
-      snap.expectedCycleDuration,
-      snap.activeCycles,
-      snap.canSnapCleanly,
-      nonconformantCellCount,
-      isBridge,
-      onActiveStateChange,
-    ]);
-
     function commitUnits(nextUnits: ScoreUnit[]) {
       const snapped = snapUnitsToGrid(nextUnits, pattern, { isBridge, cyclesPerLine });
       onChange({
@@ -303,6 +268,62 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
       }
       return units.length;
     }
+
+    const activeSubscript = useMemo(() => {
+      const range = hasSelection
+        ? [selStart, selEnd]
+        : clampedFocus > 0
+          ? [stepBoundary(clampedFocus, -1), clampedFocus]
+          : units.length > 0
+            ? [0, stepBoundary(0, 1)]
+            : null;
+      if (!range) return '';
+      const swaras = units.slice(range[0], range[1]).filter((u) => u.n !== ',');
+      if (swaras.length === 0) return '';
+      const first = swaras[0].sub ?? '';
+      return first && swaras.every((u) => (u.sub ?? '') === first) ? first : '';
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [hasSelection, selStart, selEnd, clampedFocus, units, tokenBoundaries]);
+
+    // Report live focus/conformance state up to the single unified sticky toolbar
+    useEffect(() => {
+      if (!isActiveBlock && !swaraFocused && activeSylIndex === null) return;
+      onActiveStateChange({
+        blockIndex: index,
+        mode: activeSylIndex !== null ? 'syl' : 'swara',
+        selectedCount,
+        pendingSplit,
+        activeSubscript,
+        activeSylIndex,
+        activeSylSwara:
+          activeSylIndex !== null && units[activeSylIndex]
+            ? formatSwaraGlyph(units[activeSylIndex].n, sahityaScript)
+            : '',
+        totalDuration: snap.totalDuration,
+        expectedCycleDuration: snap.expectedCycleDuration,
+        activeCycles: snap.activeCycles,
+        canSnapCleanly: snap.canSnapCleanly,
+        nonconformantCellCount,
+        isBridge,
+      });
+    }, [
+      isActiveBlock,
+      swaraFocused,
+      activeSylIndex,
+      index,
+      selectedCount,
+      pendingSplit,
+      activeSubscript,
+      units,
+      sahityaScript,
+      snap.totalDuration,
+      snap.expectedCycleDuration,
+      snap.activeCycles,
+      snap.canSnapCleanly,
+      nonconformantCellCount,
+      isBridge,
+      onActiveStateChange,
+    ]);
 
     function stepVisibleSyl(fromIndex: number, dir: -1 | 1): number {
       if (visibleSylIndices.length === 0) return fromIndex;
@@ -380,6 +401,13 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
       containerRef.current?.focus();
     }
 
+    function applySubscript(sub: string) {
+      const range = getFormatRange();
+      if (!range) return;
+      commitUnits(setSubscriptInRange(units, range[0], range[1], sub));
+      containerRef.current?.focus();
+    }
+
     function applySplitOrJoin() {
       if (hasSelection) {
         commitUnits(splitOrJoinUnderlineRange(units, selStart, selEnd));
@@ -431,6 +459,7 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
       applyUnderlineLevel,
       applySplitOrJoin,
       applyOctave,
+      applySubscript,
       nudgeSyl,
       rippleSyl,
       focusSwara: () => {
@@ -439,15 +468,16 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
     }));
 
     function insertTextAtCaret(raw: string) {
-      const acceptedChars = parseSwaraInputStream(raw);
-      if (acceptedChars.length === 0) return;
+      const accepted = parseSwaraStreamWithSubscripts(raw);
+      if (accepted.length === 0) return;
 
       const inheritedU = resolveInheritedUnderline(units, selStart, selEnd, deletedUnderline);
-      const newUnits: ScoreUnit[] = acceptedChars.map((n, idx) => ({
-        n,
+      const newUnits: ScoreUnit[] = accepted.map((tok, idx) => ({
+        n: tok.n,
         u: inheritedU,
         oct: '',
         syl: '',
+        ...(tok.sub ? { sub: tok.sub } : {}),
         ...(idx === 0 && pendingSplit && inheritedU > 0 ? { brk: true } : {}),
       }));
 
@@ -529,7 +559,7 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
           e.preventDefault();
           const text = units
             .slice(selStart, selEnd)
-            .map((u) => u.n)
+            .map((u) => (u.sub ? `${u.n}${u.sub}` : u.n))
             .join(' ');
           navigator.clipboard?.writeText(text);
           return;
@@ -537,7 +567,29 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
         return;
       }
 
-      if (e.altKey) return;
+      if (e.altKey) {
+        if (e.code === 'Digit1' || e.key === '1') {
+          e.preventDefault();
+          applySubscript('1');
+          return;
+        }
+        if (e.code === 'Digit2' || e.key === '2') {
+          e.preventDefault();
+          applySubscript('2');
+          return;
+        }
+        if (e.code === 'Digit3' || e.key === '3') {
+          e.preventDefault();
+          applySubscript('3');
+          return;
+        }
+        if (e.code === 'Digit0' || e.key === '0') {
+          e.preventDefault();
+          applySubscript('');
+          return;
+        }
+        return;
+      }
 
       switch (e.key) {
         case 'ArrowLeft':
@@ -1028,7 +1080,14 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
                                                     />
                                                   </svg>
                                                 )}
-                                                <span>{tok.text}</span>
+                                                <span>
+                                                  {tok.text}
+                                                  {unit.sub && (
+                                                    <sub className="text-[8.5px] leading-none font-sans font-semibold align-baseline relative top-[2px] ml-[0.5px]">
+                                                      {unit.sub}
+                                                    </sub>
+                                                  )}
+                                                </span>
                                                 {unit.oct === '.' && (
                                                   <svg
                                                     aria-hidden="true"

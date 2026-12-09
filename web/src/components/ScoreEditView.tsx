@@ -35,6 +35,7 @@ import {
 import {
   isHeadingBlock,
   isSangatiBlock,
+  SUBSCRIPT_OPTIONS,
   type CarnaticScore,
   type HeadingLevel,
   type SahityaSection,
@@ -572,6 +573,36 @@ export function ScoreEditView({
                 >
                   Ṡ
                 </button>
+              </div>
+
+              <div
+                className="flex items-center gap-0.5 bg-white dark:bg-[#25221D] border border-[#E4D9C2] dark:border-[#36312A] rounded-md p-0.5"
+                role="group"
+                aria-label="Swarasthāna subscript"
+              >
+                <span className="text-[10px] text-[#8A7A5C] dark:text-[#9E9281] px-1 select-none">
+                  Sub
+                </span>
+                {SUBSCRIPT_OPTIONS.map((num) => {
+                  const isActive = activeState?.activeSubscript === num;
+                  return (
+                    <button
+                      key={num}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => activeHandle()?.applySubscript(num)}
+                      title={`Swarasthāna subscript ${num} (Alt+${num}) — click again to clear`}
+                      className={`px-1.5 py-0.5 rounded-xs text-[11px] font-sans font-semibold leading-none transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
+                          : 'text-[#2A2420] dark:text-[#EFEAE0] hover:bg-[#1F4B4C] dark:hover:bg-[#276466] hover:text-white'
+                      }`}
+                    >
+                      <span className="opacity-65 text-[10px]">n</span>
+                      <sub className="text-[9px]">{num}</sub>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

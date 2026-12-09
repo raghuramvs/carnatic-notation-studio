@@ -193,7 +193,14 @@ export function TypesetRow({
                                         <circle cx="2" cy="2" r="1.75" fill="currentColor" />
                                       </svg>
                                     )}
-                                    <span>{tok.text}</span>
+                                    <span>
+                                      {tok.text}
+                                      {u.sub && (
+                                        <sub className="text-[8.5px] leading-none font-sans font-semibold align-baseline relative top-[2px] ml-[0.5px]">
+                                          {u.sub}
+                                        </sub>
+                                      )}
+                                    </span>
                                     {u.oct === '.' && (
                                       <svg
                                         aria-hidden="true"

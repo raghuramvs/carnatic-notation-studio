@@ -7,6 +7,7 @@
 
 export type UnderlineLevel = 0 | 1 | 2 | 3;
 export type OctaveMark = '' | '.' | "'";
+export type SwaraSubscript = '' | '1' | '2' | '3';
 
 export interface ScoreUnit {
   /** Swara letter ("S".."N"), kārve comma (","), rest ("$\\times$"), or "?" */
@@ -17,6 +18,8 @@ export interface ScoreUnit {
   oct: OctaveMark;
   /** Sāhitya syllable aligned beneath this note, or "" */
   syl: string;
+  /** Optional swarasthāna subscript ("1", "2", or "3") to distinguish foreign / bhāṣāṅga swara variants */
+  sub?: string;
   /** Optional underline-group break immediately before this note (splits same-speed fast passages into distinct subgroups) */
   brk?: boolean;
 }
@@ -111,6 +114,7 @@ export const OCT_LABEL: Record<OctaveMark, string> = {
 
 export const OCT_ORDER: OctaveMark[] = ['.', '', "'"];
 export const UL_ORDER: UnderlineLevel[] = [0, 1, 2, 3];
+export const SUBSCRIPT_OPTIONS = ['1', '2', '3'] as const;
 
 /** Token written to score.json for an empty beat / rest marker (matches render_notation.py) */
 export const REST_TOKEN = '$\\times$';

@@ -236,7 +236,8 @@ export function DiacriticBar({
             <kbd className="font-mono bg-[#F6F0E2] dark:bg-[#2E2A24] px-1 rounded">/ or Space</kbd> split underline group
           </span>
           <span>
-            <kbd className="font-mono bg-[#F6F0E2] dark:bg-[#2E2A24] px-1 rounded">↑ ↓</kbd> mandra / madhya / tāra
+            <kbd className="font-mono bg-[#F6F0E2] dark:bg-[#2E2A24] px-1 rounded">↑ ↓</kbd> mandra / madhya / tāra ·{' '}
+            <kbd className="font-mono bg-[#F6F0E2] dark:bg-[#2E2A24] px-1 rounded">Alt+1/2/3</kbd> subscript (Alt+0 clear)
           </span>
           <span>
             <kbd className="font-mono bg-[#F6F0E2] dark:bg-[#2E2A24] px-1 rounded">← →</kbd> move across notes

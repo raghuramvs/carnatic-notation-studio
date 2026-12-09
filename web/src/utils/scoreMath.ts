@@ -275,6 +275,14 @@ export function parseScoreJsonWithMigration(rawText: string): {
         if (u?.brk === true && uLevel > 0) {
           unit.brk = true;
         }
+        if (
+          typeof u?.sub === 'string' &&
+          u.sub.trim().length > 0 &&
+          unit.n !== ',' &&
+          unit.n !== REST_TOKEN
+        ) {
+          unit.sub = u.sub.trim().slice(0, 3);
+        }
         return unit;
       });
     });
