@@ -60,7 +60,7 @@ import {
 } from './services/googleDrive';
 import { AuthGate } from './components/AuthGate';
 import { LibrarySidebar } from './components/LibrarySidebar';
-import { Toolbar, type SaveStatus, type ViewMode } from './components/Toolbar';
+import { Toolbar, type SaveStatus, type ScoreSubMode, type ViewMode } from './components/Toolbar';
 import { DiacriticBar } from './components/DiacriticBar';
 import { MetadataPanel } from './components/MetadataPanel';
 import { BlockCard } from './components/BlockCard';
@@ -114,7 +114,8 @@ export default function App() {
     canRedo,
   } = useHistory<CarnaticScore | null>(null);
 
-  const [viewMode, setViewMode] = useState<ViewMode>('freetext');
+  const [viewMode, setViewMode] = useState<ViewMode>('score');
+  const [scoreMode, setScoreMode] = useState<ScoreSubMode>('edit');
   const [sahityaScript, setSahityaScript] = useState<SahityaScript>('iso');
   const [collapsedHeadings, setCollapsedHeadings] = useState<Set<number>>(() => new Set());
   const [selectedBlockIdx, setSelectedBlockIdx] = useState<number | null>(null);
@@ -290,7 +291,8 @@ export default function App() {
         setLocalProjectName(projectName);
         setActiveProject(null);
         setSaveStatus('local');
-        setViewMode('freetext');
+        setViewMode('score');
+        setScoreMode('edit');
         return;
       }
 
@@ -311,7 +313,8 @@ export default function App() {
         setLocalProjectName(null);
         setSaveStatus('saved');
         setProjects((prev) => [created, ...prev.filter((p) => p.id !== created.id)]);
-        setViewMode('freetext');
+        setViewMode('score');
+        setScoreMode('edit');
       } catch (err) {
         if (err instanceof DriveAuthError) {
           setSaveStatus('auth-expired');
@@ -756,7 +759,7 @@ export default function App() {
         )}
 
         <main className="flex-1 min-w-0 flex flex-col">
-          {score && viewMode !== 'preview' && viewMode !== 'score-edit' && (
+          {score && viewMode !== 'score' && (
             <DiacriticBar
               sahityaScript={sahityaScript}
               onChangeSahityaScript={setSahityaScript}
@@ -862,7 +865,7 @@ export default function App() {
                 )}
               </div>
             </div>
-          ) : viewMode === 'score-edit' ? (
+          ) : viewMode === 'score' && scoreMode === 'edit' ? (
             <ScoreEditView
               score={score}
               projectName={currentProjectName}
@@ -870,6 +873,7 @@ export default function App() {
               allowedSwaras={allowedSwaras}
               sahityaScript={sahityaScript}
               canSaveToDrive={!session.isDevDemo}
+              onChangeScoreMode={setScoreMode}
               selectedBlockIdx={validSelectedBlockIdx}
               selectedBlockLabel={selectedBlockLabel}
               onClearSelection={() => setSelectedBlockIdx(null)}
@@ -925,13 +929,14 @@ export default function App() {
                 }
               }}
             />
-          ) : viewMode === 'preview' ? (
+          ) : viewMode === 'score' ? (
             <FullScoreView
               score={score}
               projectName={currentProjectName}
               rootFolderName={rootFolderName}
               sahityaScript={sahityaScript}
               canSaveToDrive={!session.isDevDemo}
+              onChangeScoreMode={setScoreMode}
               onChangeSahityaScript={setSahityaScript}
               onDownloadLatex={() =>
                 downloadText(

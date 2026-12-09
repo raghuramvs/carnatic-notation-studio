@@ -30,8 +30,11 @@ import {
   ArrowDown,
   Heading1,
   Heading2,
+  Eye,
+  PenLine,
   X,
 } from 'lucide-react';
+import type { ScoreSubMode } from './Toolbar';
 import {
   isHeadingBlock,
   isSangatiBlock,
@@ -92,6 +95,7 @@ interface ScoreEditViewProps {
   allowedSwaras: Set<string> | null;
   sahityaScript: SahityaScript;
   canSaveToDrive?: boolean;
+  onChangeScoreMode: (mode: ScoreSubMode) => void;
   selectedBlockIdx: number | null;
   selectedBlockLabel: string | null;
   onClearSelection: () => void;
@@ -126,6 +130,7 @@ export function ScoreEditView({
   allowedSwaras,
   sahityaScript,
   canSaveToDrive = false,
+  onChangeScoreMode,
   selectedBlockIdx,
   selectedBlockLabel,
   onClearSelection,
@@ -425,6 +430,32 @@ export function ScoreEditView({
         className="no-print sticky top-[57px] z-10 bg-[#FBF7EC]/95 dark:bg-[#1B1916]/95 backdrop-blur border-b border-[#E4D9C2] dark:border-[#342F29] shadow-xs px-4 py-2 flex flex-col gap-1.5"
       >
         <div className="flex flex-wrap items-center gap-2">
+          {/* View / Edit Mode Toggle */}
+          <div className="flex items-center gap-1.5 pr-2 border-r border-[#E4D9C2] dark:border-[#342F29]">
+            <div
+              className="flex items-center rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] p-0.5 text-[11px]"
+              role="group"
+              aria-label="Score view mode"
+            >
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onChangeScoreMode('view')}
+                className="flex items-center gap-1 px-2 py-0.5 rounded-xs font-medium text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
+              >
+                <Eye size={11} /> View
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onChangeScoreMode('edit')}
+                className="flex items-center gap-1 px-2 py-0.5 rounded-xs font-medium bg-[#1F4B4C] dark:bg-[#276466] text-white cursor-pointer"
+              >
+                <PenLine size={11} /> Edit
+              </button>
+            </div>
+          </div>
+
           {/* 4-Way Script Toggle */}
           <div className="flex items-center gap-1.5 pr-2 border-r border-[#E4D9C2] dark:border-[#342F29]">
             <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8A7A5C] dark:text-[#9E9281]">

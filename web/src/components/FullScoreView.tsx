@@ -8,8 +8,11 @@ import {
   ExternalLink,
   AlertCircle,
   CheckCircle2,
+  Eye,
+  PenLine,
 } from 'lucide-react';
 import { isHeadingBlock, type CarnaticScore } from '../types/score';
+import type { ScoreSubMode } from './Toolbar';
 import type { DrivePdfFile, SavedDrivePdfResult } from '../services/googleDrive';
 import { getExpectedPattern, getPatternArray } from '../utils/scoreMath';
 import { computeTalaLayout } from '../utils/talaLayout';
@@ -37,6 +40,7 @@ interface FullScoreViewProps {
   rootFolderName?: string;
   sahityaScript: SahityaScript;
   canSaveToDrive?: boolean;
+  onChangeScoreMode: (mode: ScoreSubMode) => void;
   onChangeSahityaScript: (script: SahityaScript) => void;
   onDownloadLatex: () => void;
   onListProjectPdfs?: () => Promise<{ files: DrivePdfFile[]; folderPath: string }>;
@@ -53,6 +57,7 @@ export function FullScoreView({
   rootFolderName = 'Carnatic Notation Studio',
   sahityaScript,
   canSaveToDrive = false,
+  onChangeScoreMode,
   onChangeSahityaScript,
   onDownloadLatex,
   onListProjectPdfs,
@@ -98,56 +103,89 @@ export function FullScoreView({
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-5 py-6 flex flex-col gap-4">
-      <div className="no-print flex flex-wrap items-center justify-between gap-2 bg-[#FBF7EC] dark:bg-[#191714] border border-[#E4D9C2] dark:border-[#342F29] rounded-lg px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8A7A5C] dark:text-[#9E9281]">
-            Notation script:
-          </span>
-          <div className="flex items-center rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] p-0.5 text-[11px]">
-            {SAHITYA_SCRIPT_OPTIONS.map((opt) => (
+    <div className="flex flex-col flex-1 min-w-0">
+      {/* Unified Sticky Bar aligned with Score Edit mode */}
+      <div className="no-print sticky top-[57px] z-10 bg-[#FBF7EC]/95 dark:bg-[#1B1916]/95 backdrop-blur border-b border-[#E4D9C2] dark:border-[#342F29] shadow-xs px-4 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* View / Edit Mode Toggle */}
+          <div className="flex items-center gap-1.5 pr-2 border-r border-[#E4D9C2] dark:border-[#342F29]">
+            <div
+              className="flex items-center rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] p-0.5 text-[11px]"
+              role="group"
+              aria-label="Score view mode"
+            >
               <button
-                key={opt.id}
                 type="button"
-                onClick={() => onChangeSahityaScript(opt.id)}
-                className={`px-2 py-0.5 rounded-xs font-medium cursor-pointer ${
-                  sahityaScript === opt.id
-                    ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
-                    : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
-                }`}
+                onClick={() => onChangeScoreMode('view')}
+                className="flex items-center gap-1 px-2 py-0.5 rounded-xs font-medium bg-[#1F4B4C] dark:bg-[#276466] text-white cursor-pointer"
               >
-                {opt.label}
+                <Eye size={11} /> View
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => onChangeScoreMode('edit')}
+                className="flex items-center gap-1 px-2 py-0.5 rounded-xs font-medium text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
+              >
+                <PenLine size={11} /> Edit
+              </button>
+            </div>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onDownloadLatex}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-xs font-medium text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
-          >
-            <FileCode2 size={14} /> Download .tex
-          </button>
-          {canSaveToDrive && onSavePdfToDrive && (
+
+          {/* 4-Way Script Toggle */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8A7A5C] dark:text-[#9E9281]">
+              Script
+            </span>
+            <div className="flex items-center rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] p-0.5 text-[11px]">
+              {SAHITYA_SCRIPT_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onChangeSahityaScript(opt.id)}
+                  className={`px-2 py-0.5 rounded-xs font-medium transition-colors cursor-pointer ${
+                    sahityaScript === opt.id
+                      ? opt.id === 'hk'
+                        ? 'bg-[#A9762F] text-white'
+                        : 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
+                      : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="ml-auto flex flex-wrap items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => setPdfModalOpen(true)}
-              title={`Choose a filename and save PDF to ${fallbackFolderPath}`}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#A9762F] text-white text-xs font-medium hover:bg-[#8E6224] cursor-pointer"
+              onClick={onDownloadLatex}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-xs font-medium text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
             >
-              <UploadCloud size={14} /> Save PDF to Drive
+              <FileCode2 size={13} /> .tex
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#1F4B4C] dark:bg-[#276466] text-white text-xs font-medium hover:bg-[#173939] dark:hover:bg-[#31797B] cursor-pointer"
-          >
-            <Printer size={14} /> Print / Save PDF
-          </button>
+            {canSaveToDrive && onSavePdfToDrive && (
+              <button
+                type="button"
+                onClick={() => setPdfModalOpen(true)}
+                title={`Choose a filename and save PDF to ${fallbackFolderPath}`}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#A9762F] text-white text-xs font-medium hover:bg-[#8E6224] cursor-pointer"
+              >
+                <UploadCloud size={13} /> Save PDF to Drive
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#1F4B4C] dark:bg-[#276466] text-white text-xs font-medium hover:bg-[#173939] dark:hover:bg-[#31797B] cursor-pointer"
+            >
+              <Printer size={13} /> Print / PDF
+            </button>
+          </div>
         </div>
       </div>
+
+      <div className="max-w-4xl w-full mx-auto px-5 py-6 flex flex-col gap-4">
 
       {savedPdf && (
         <div className="no-print px-3.5 py-2.5 rounded-lg bg-[#EDF5EE] dark:bg-[#1A3123] border border-[#C6DFCA] dark:border-[#2F5A3E] text-xs text-[#2B4E34] dark:text-[#7FD197] flex flex-wrap items-center justify-between gap-2">
@@ -467,6 +505,7 @@ export function FullScoreView({
         onLoadExistingPdfs={handleLoadExistingPdfs}
         onConfirmSave={handleConfirmSavePdf}
       />
+      </div>
     </div>
   );
 }

@@ -9,8 +9,7 @@ import {
   FileCode2,
   ClipboardCopy,
   LogOut,
-  Eye,
-  PenLine,
+  BookOpen,
   LayoutGrid,
   Type,
   PanelLeft,
@@ -25,7 +24,8 @@ import type { ScoreAuditSummary } from '../utils/scoreMath';
 import type { Theme } from '../utils/useTheme';
 
 export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'local' | 'auth-expired' | 'error';
-export type ViewMode = 'freetext' | 'cells' | 'preview' | 'score-edit';
+export type ViewMode = 'score' | 'freetext' | 'cells';
+export type ScoreSubMode = 'view' | 'edit';
 
 interface ToolbarProps {
   hasScore: boolean;
@@ -159,9 +159,21 @@ export function Toolbar({
         </div>
       )}
 
-      {/* Free Text / Cell Grid / Score View switcher */}
+      {/* Score View / Free Text / Cell Grid (Legacy) switcher */}
       {hasScore && (
         <div className="flex items-center rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] p-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => onViewModeChange('score')}
+            title="Publication score sheet with View and Edit modes"
+            className={`flex items-center gap-1 px-2 py-1 rounded-xs cursor-pointer ${
+              viewMode === 'score'
+                ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
+                : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
+            }`}
+          >
+            <BookOpen size={12} /> Score View
+          </button>
           <button
             type="button"
             onClick={() => onViewModeChange('freetext')}
@@ -177,47 +189,23 @@ export function Toolbar({
           <button
             type="button"
             onClick={() => onViewModeChange('cells')}
-            title="Inspect and edit individual note boxes and per-note syllables"
+            title="Legacy cell-by-cell editor for inspecting individual note boxes"
             className={`flex items-center gap-1 px-2 py-1 rounded-xs cursor-pointer ${
               viewMode === 'cells'
                 ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
                 : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
             }`}
           >
-            <LayoutGrid size={12} /> Cell Grid
-          </button>
-          <button
-            type="button"
-            onClick={() => onViewModeChange('preview')}
-            title="Publication-style printable score preview"
-            className={`flex items-center gap-1 px-2 py-1 rounded-xs cursor-pointer ${
-              viewMode === 'preview'
-                ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
-                : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
-            }`}
-          >
-            <Eye size={12} /> Score View
-          </button>
-          <button
-            type="button"
-            onClick={() => onViewModeChange('score-edit')}
-            title="Edit metadata, sāhitya, and notation directly on the score sheet (Beta)"
-            className={`flex items-center gap-1 px-2 py-1 rounded-xs cursor-pointer ${
-              viewMode === 'score-edit'
-                ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
-                : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
-            }`}
-          >
-            <PenLine size={12} />
-            <span>Score Edit</span>
+            <LayoutGrid size={12} />
+            <span>Cell Grid</span>
             <span
               className={`text-[9px] font-semibold uppercase px-1 py-0 rounded ${
-                viewMode === 'score-edit'
+                viewMode === 'cells'
                   ? 'bg-white/20 text-white'
-                  : 'bg-[#A9762F]/15 text-[#A9762F] dark:text-[#F0BE66]'
+                  : 'bg-[#8A7A5C]/15 text-[#7A6A4E] dark:text-[#A39684]'
               }`}
             >
-              Beta
+              Legacy
             </span>
           </button>
         </div>
