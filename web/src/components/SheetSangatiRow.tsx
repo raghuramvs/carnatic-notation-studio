@@ -168,6 +168,7 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
     ref,
   ) {
     const containerRef = useRef<HTMLDivElement | null>(null);
+    const trailingInputRef = useRef<HTMLInputElement | null>(null);
     const draggingRef = useRef(false);
 
     const [swaraFocused, setSwaraFocused] = useState(false);
@@ -1223,13 +1224,14 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
 
                   {isLastRow && hasTrailing && (
                     <input
+                      ref={trailingInputRef}
                       value={block.trailing_note || ''}
                       onChange={(e) => updateField('trailing_note', e.target.value || undefined)}
                       onBlur={() => {
                         if (!block.trailing_note?.trim()) setShowTrailingInput(false);
                       }}
-                      placeholder="trailing note…"
-                      className="ml-2 self-end pb-[2px] italic font-sans text-xs text-[#5B5044] dark:text-[#C6BCAE] bg-transparent border-b border-transparent hover:border-[#D8CBAE] focus:border-[#A9762F] outline-none w-36"
+                      placeholder="e.g. return to Pallavi…"
+                      className="ml-2 self-end pb-[2px] italic font-sans text-xs text-[#5B5044] dark:text-[#C6BCAE] bg-transparent border-b border-transparent hover:border-[#D8CBAE] focus:border-[#A9762F] outline-none w-40"
                     />
                   )}
                 </div>
@@ -1251,11 +1253,33 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
             )}
             <button
               type="button"
-              onClick={() => updateField('close_bar', isBridge ? true : false)}
+              onClick={() => {
+                if (isBridge) {
+                  onChange({
+                    ...block,
+                    close_bar: true,
+                    trailing_note:
+                      block.trailing_note === 'return to Pallavi'
+                        ? undefined
+                        : block.trailing_note,
+                  });
+                } else {
+                  onChange({
+                    ...block,
+                    close_bar: false,
+                    trailing_note: block.trailing_note || 'return to Pallavi',
+                  });
+                  setShowTrailingInput(true);
+                  requestAnimationFrame(() => {
+                    trailingInputRef.current?.focus();
+                    trailingInputRef.current?.select();
+                  });
+                }
+              }}
               title={
                 isBridge
-                  ? 'Eduppu bridge (no closing ‖) — click to switch to full cycle'
-                  : 'Switch to eduppu bridge line (omits closing ‖)'
+                  ? 'Open bridge line (no closing ‖) — click to switch back to closed cycle'
+                  : 'Turn into open bridge line (omits closing ‖ & adds "return to Pallavi" note)'
               }
               className={`p-1 rounded cursor-pointer ${
                 isBridge

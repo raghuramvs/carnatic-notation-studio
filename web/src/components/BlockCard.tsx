@@ -141,12 +141,23 @@ export function BlockCard({
 
         <label
           className="flex items-center gap-1 text-[10px] text-[#8A7A5C] dark:text-[#9E9281] whitespace-nowrap cursor-pointer select-none"
-          title="Uncheck for an eduppu bridge line (omits closing ||)"
+          title='Uncheck for an open bridge line (omits closing ‖ & defaults trailing note to "return to Pallavi")'
         >
           <input
             type="checkbox"
             checked={block.close_bar !== false}
-            onChange={(e) => updateField('close_bar', e.target.checked)}
+            onChange={(e) => {
+              const closed = e.target.checked;
+              onChange({
+                ...block,
+                close_bar: closed,
+                trailing_note: closed
+                  ? block.trailing_note === 'return to Pallavi'
+                    ? undefined
+                    : block.trailing_note
+                  : block.trailing_note || 'return to Pallavi',
+              });
+            }}
           />
           close ‖
         </label>

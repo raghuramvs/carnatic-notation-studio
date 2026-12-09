@@ -109,7 +109,6 @@ interface ScoreEditViewProps {
   onRemoveBlock: (index: number) => void;
   onAddNewLine: () => void;
   onAddHeading: (level: HeadingLevel) => void;
-  onAddEduppuBridge: () => void;
   onDownloadLatex: () => void;
   onListProjectPdfs?: () => Promise<{ files: DrivePdfFile[]; folderPath: string }>;
   onSavePdfToDrive?: (
@@ -144,7 +143,6 @@ export function ScoreEditView({
   onRemoveBlock,
   onAddNewLine,
   onAddHeading,
-  onAddEduppuBridge,
   onDownloadLatex,
   onListProjectPdfs,
   onSavePdfToDrive,
@@ -719,7 +717,6 @@ export function ScoreEditView({
             selectedLabel={selectedBlockLabel}
             onAddLine={onAddNewLine}
             onAddHeading={onAddHeading}
-            onAddEduppuBridge={onAddEduppuBridge}
             onClearSelection={onClearSelection}
           />
         </div>

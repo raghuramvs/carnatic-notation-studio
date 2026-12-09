@@ -1,11 +1,10 @@
-import { CornerDownRight, Heading1, Heading2, Plus, X } from 'lucide-react';
+import { Heading1, Heading2, Plus, X } from 'lucide-react';
 import type { HeadingLevel } from '../types/score';
 
 interface StickyInsertControlsProps {
   selectedLabel: string | null;
   onAddLine: () => void;
   onAddHeading: (level: HeadingLevel) => void;
-  onAddEduppuBridge: () => void;
   onClearSelection?: () => void;
 }
 
@@ -19,7 +18,6 @@ export function StickyInsertControls({
   selectedLabel,
   onAddLine,
   onAddHeading,
-  onAddEduppuBridge,
   onClearSelection,
 }: StickyInsertControlsProps) {
   const where = selectedLabel ? `after ${selectedLabel}` : 'at end of score';
@@ -54,16 +52,6 @@ export function StickyInsertControls({
         className="flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[11px] font-medium text-[#A9762F] dark:text-[#D9A24E] hover:border-[#A9762F] dark:hover:border-[#D9A24E] hover:bg-[#A9762F]/8 dark:hover:bg-[#D9A24E]/12 transition-colors cursor-pointer"
       >
         <Heading2 size={12} /> Add H2 heading
-      </button>
-
-      <button
-        type="button"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={onAddEduppuBridge}
-        title={`Add eduppu bridge ${where}`}
-        className="flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[11px] font-medium text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#A9762F] dark:hover:border-[#D9A24E] hover:text-[#A9762F] dark:hover:text-[#D9A24E] transition-colors cursor-pointer"
-      >
-        <CornerDownRight size={11} /> Add eduppu bridge
       </button>
 
       {selectedLabel && (

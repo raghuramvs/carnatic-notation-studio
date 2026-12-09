@@ -22,7 +22,6 @@ import {
   getPatternArray,
   parseAllowedSwaras,
   scaffoldBlock,
-  scaffoldEduppuBridge,
   scaffoldHeading,
   slugifyFilename,
 } from './utils/scoreMath';
@@ -199,7 +198,6 @@ export default function App() {
       const short = title.length > 22 ? `${title.slice(0, 21)}…` : title;
       return `${tag} “${short}”`;
     }
-    if (b.close_bar === false) return 'eduppu bridge';
     return b.number?.trim() ? `line #${b.number.trim()}` : `line ${validSelectedBlockIdx + 1}`;
   }, [score, validSelectedBlockIdx, sahityaScript]);
 
@@ -612,19 +610,6 @@ export default function App() {
     focusHeadingInput(idx);
   }
 
-  function insertEduppuBridgeAt(insertAt: number) {
-    if (!score) return;
-    const blocks = deepClone(score.blocks);
-    const idx = Math.max(0, Math.min(insertAt, blocks.length));
-    blocks.splice(idx, 0, scaffoldEduppuBridge());
-    setScore({ ...score, blocks });
-    setCollapsedHeadings((prev) =>
-      uncollapseAncestorsCovering(blocks, shiftCollapsedOnInsert(prev, idx), idx),
-    );
-    setSelectedBlockIdx(idx);
-    scrollBlockIntoView(idx);
-  }
-
   function insertBlockBelow(bi: number) {
     insertLineAt(bi + 1);
   }
@@ -692,12 +677,6 @@ export default function App() {
 
   function expandAllHeadings() {
     setCollapsedHeadings(new Set());
-  }
-
-  function addEduppuBridge() {
-    if (!score) return;
-    const insertAt = validSelectedBlockIdx !== null ? validSelectedBlockIdx + 1 : score.blocks.length;
-    insertEduppuBridgeAt(insertAt);
   }
 
   if (!session) {
@@ -784,7 +763,6 @@ export default function App() {
               selectedBlockLabel={selectedBlockLabel}
               onAddLine={addNewLine}
               onAddHeading={addHeading}
-              onAddEduppuBridge={addEduppuBridge}
               onClearSelection={() => setSelectedBlockIdx(null)}
             />
           )}
@@ -910,7 +888,6 @@ export default function App() {
               onRemoveBlock={removeBlock}
               onAddNewLine={addNewLine}
               onAddHeading={addHeading}
-              onAddEduppuBridge={addEduppuBridge}
               onDownloadLatex={() =>
                 downloadText(
                   slugifyFilename(currentProjectName || score.title, 'tex'),

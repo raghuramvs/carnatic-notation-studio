@@ -15,7 +15,6 @@ interface DiacriticBarProps {
   selectedBlockLabel?: string | null;
   onAddLine?: () => void;
   onAddHeading?: (level: HeadingLevel) => void;
-  onAddEduppuBridge?: () => void;
   onClearSelection?: () => void;
 }
 
@@ -30,7 +29,6 @@ export function DiacriticBar({
   selectedBlockLabel = null,
   onAddLine,
   onAddHeading,
-  onAddEduppuBridge,
   onClearSelection,
 }: DiacriticBarProps) {
   const [upper, setUpper] = useState(false);
@@ -213,13 +211,12 @@ export function DiacriticBar({
         </button>
       </div>
 
-      {onAddLine && onAddHeading && onAddEduppuBridge && (
+      {onAddLine && onAddHeading && (
         <div className="pt-1 border-t border-[#EDE3CE]/70 dark:border-[#2E2A24]">
           <StickyInsertControls
             selectedLabel={selectedBlockLabel}
             onAddLine={onAddLine}
             onAddHeading={onAddHeading}
-            onAddEduppuBridge={onAddEduppuBridge}
             onClearSelection={onClearSelection}
           />
         </div>
