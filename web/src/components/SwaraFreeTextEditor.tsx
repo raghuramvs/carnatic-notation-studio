@@ -750,12 +750,24 @@ export function SwaraFreeTextEditor({
                     <circle cx="2" cy="2" r="1.75" fill="currentColor" />
                   </svg>
                 )}
-                <span>
-                  {tok.text}
+                <span className="inline-flex items-baseline leading-6">
+                  <span>{tok.text}</span>
                   {unit.sub && (
-                    <sub className="text-[9px] leading-none font-sans font-semibold align-baseline relative top-[2px] ml-[0.5px]">
+                    <span
+                      className="swara-sub"
+                      style={{
+                        display: 'inline-block',
+                        fontSize: '9px',
+                        lineHeight: 1,
+                        fontWeight: 600,
+                        position: 'relative',
+                        top: '2.5px',
+                        bottom: 'auto',
+                        marginLeft: '0.5px',
+                      }}
+                    >
                       {unit.sub}
-                    </sub>
+                    </span>
                   )}
                 </span>
                 {unit.oct === '.' && (

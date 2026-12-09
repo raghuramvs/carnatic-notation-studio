@@ -18,6 +18,12 @@ html.dark {
 }
 
 @layer base {
+  html,
+  body {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #faf5ea;
@@ -30,17 +36,32 @@ html.dark {
   }
 }
 
+.swara-sub {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  position: relative;
+  top: 2.5px;
+  bottom: auto;
+  margin-left: 0.5px;
+}
+
 /* Clean publication print stylesheet for Full-Score View (always crisp light paper) */
 @media print {
   @page {
     size: letter portrait;
-    margin: 0.7in;
+    margin: 0.55in;
   }
 
   :root,
+  html,
   html.dark {
     --swara-rule: #000000 !important;
     color-scheme: light !important;
+    -webkit-text-size-adjust: 100% !important;
+    text-size-adjust: 100% !important;
   }
 
   body,
@@ -51,6 +72,13 @@ html.dark {
 
   .no-print {
     display: none !important;
+  }
+
+  main,
+  main > div {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
 
   .print-sheet {
@@ -95,7 +123,7 @@ html.dark {
   }
 }
 
-/* Crisp light-paper override applied transiently while rasterizing a PDF for Drive upload */
+/* Crisp light-paper override applied inside the off-screen deterministic PDF stage */
 .pdf-capture {
   --swara-rule: #000000 !important;
   background: #ffffff !important;
@@ -103,9 +131,13 @@ html.dark {
   border: none !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-  padding: 20px 24px !important;
-  width: 760px !important;
-  max-width: 760px !important;
+  padding: 24px 32px !important;
+  width: 840px !important;
+  min-width: 840px !important;
+  max-width: 840px !important;
+  box-sizing: border-box !important;
+  -webkit-text-size-adjust: 100% !important;
+  text-size-adjust: 100% !important;
 }
 
 .pdf-capture * {

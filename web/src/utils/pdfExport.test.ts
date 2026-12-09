@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildPdfFilename, computePageBreaks } from './pdfExport';
+import {
+  buildPdfFilename,
+  computePageBreaks,
+  computeSafePixelRatio,
+  PDF_STAGE_WIDTH_PX,
+} from './pdfExport';
 
 describe('pdfExport — smart pagination & filenames', () => {
   it('returns a single slice when content fits on one page', () => {
@@ -34,5 +39,17 @@ describe('pdfExport — smart pagination & filenames', () => {
     expect(buildPdfFilename('Vātāpi Gaṇapatim', 'hk')).toBe('vatapi-ganapatim.pdf');
     expect(buildPdfFilename('Vātāpi Gaṇapatim', 'kn')).toBe('vatapi-ganapatim-kn.pdf');
     expect(buildPdfFilename('Vātāpi Gaṇapatim', 'deva')).toBe('vatapi-ganapatim-deva.pdf');
+  });
+
+  it('clamps pixelRatio safely for tall multi-page sheets so iPadOS WebKit never hits canvas limits', () => {
+    // Normal 1-2 page sheet keeps full crisp 2.5x ratio
+    expect(computeSafePixelRatio(PDF_STAGE_WIDTH_PX, 1800, 2.5)).toBe(2.5);
+
+    // Very tall 8-page sheet scales pixelRatio down so total area stays <= 14M px²
+    const tallHeight = 8500;
+    const ratio = computeSafePixelRatio(PDF_STAGE_WIDTH_PX, tallHeight, 2.5);
+    expect(ratio).toBeGreaterThanOrEqual(1);
+    expect(ratio).toBeLessThan(2.5);
+    expect(PDF_STAGE_WIDTH_PX * ratio * (tallHeight * ratio)).toBeLessThanOrEqual(14_000_000);
   });
 });

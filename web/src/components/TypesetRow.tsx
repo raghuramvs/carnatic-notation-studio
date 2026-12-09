@@ -30,6 +30,8 @@ interface TypesetRowProps {
   aksharaPx?: number;
   /** Compact inline preview vs full publication print view */
   variant?: 'inline' | 'sheet';
+  /** Keep each visual row on a single non-wrapping line (used in deterministic PDF export) */
+  nowrap?: boolean;
 }
 
 function groupByUnderline(cell: ScoreCell): ScoreUnit[][] {
@@ -78,6 +80,7 @@ export function TypesetRow({
   trailingNote,
   aksharaPx = 34,
   variant = 'inline',
+  nowrap = false,
 }: TypesetRowProps) {
   const isSheet = variant === 'sheet';
   const layout = computeTalaLayout(pattern, cyclesPerLine);
@@ -101,7 +104,7 @@ export function TypesetRow({
     <div
       className={
         isSheet
-          ? 'typeset-row flex flex-col gap-2 py-1.5 overflow-x-auto'
+          ? `typeset-row flex flex-col gap-2 py-1.5 ${nowrap ? 'overflow-visible' : 'overflow-x-auto'}`
           : 'typeset-row flex flex-col gap-2 py-2.5 px-3 bg-[#F6F0E2] dark:bg-[#25221D] rounded-md border border-[#E4D9C2] dark:border-[#36312A] overflow-x-auto'
       }
     >
@@ -115,7 +118,14 @@ export function TypesetRow({
           : isCycleBoundaryBefore(slice.endCell, cycleCellCount);
 
         return (
-          <div key={rowIdx} className="flex flex-wrap items-start gap-y-2">
+          <div
+            key={rowIdx}
+            className={
+              nowrap
+                ? 'pdf-fit-row flex flex-nowrap items-start w-max'
+                : 'flex flex-wrap items-start gap-y-2'
+            }
+          >
             <span className="text-[#8A7A5C] dark:text-[#9E9281] mr-1.5 font-sans text-base leading-[26px] pt-[5px] select-none">
               {openIsDouble ? '‖' : '|'}
             </span>
@@ -193,12 +203,24 @@ export function TypesetRow({
                                         <circle cx="2" cy="2" r="1.75" fill="currentColor" />
                                       </svg>
                                     )}
-                                    <span>
-                                      {tok.text}
+                                    <span className="inline-flex items-baseline leading-5">
+                                      <span>{tok.text}</span>
                                       {u.sub && (
-                                        <sub className="text-[8.5px] leading-none font-sans font-semibold align-baseline relative top-[2px] ml-[0.5px]">
+                                        <span
+                                          className="swara-sub"
+                                          style={{
+                                            display: 'inline-block',
+                                            fontSize: '9px',
+                                            lineHeight: 1,
+                                            fontWeight: 600,
+                                            position: 'relative',
+                                            top: '2.5px',
+                                            bottom: 'auto',
+                                            marginLeft: '0.5px',
+                                          }}
+                                        >
                                           {u.sub}
-                                        </sub>
+                                        </span>
                                       )}
                                     </span>
                                     {u.oct === '.' && (

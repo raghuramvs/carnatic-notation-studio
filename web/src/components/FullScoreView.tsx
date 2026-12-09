@@ -13,7 +13,7 @@ import { isHeadingBlock, type CarnaticScore } from '../types/score';
 import type { DrivePdfFile, SavedDrivePdfResult } from '../services/googleDrive';
 import { getExpectedPattern, getPatternArray } from '../utils/scoreMath';
 import { computeTalaLayout } from '../utils/talaLayout';
-import { buildPdfFilename, renderSheetElementToPdfBlob } from '../utils/pdfExport';
+import { buildPdfFilename, renderScoreToPdfBlob } from '../utils/pdfExport';
 import { SavePdfModal } from './SavePdfModal';
 import {
   formatAllSahityaAsText,
@@ -89,10 +89,10 @@ export function FullScoreView({
   }, [onListProjectPdfs, fallbackFolderPath]);
 
   async function handleConfirmSavePdf(filename: string, existingFileId?: string) {
-    if (!sheetRef.current || !onSavePdfToDrive) return;
+    if (!onSavePdfToDrive) return;
     setPdfError('');
     setSavedPdf(null);
-    const pdfBlob = await renderSheetElementToPdfBlob(sheetRef.current);
+    const pdfBlob = await renderScoreToPdfBlob(score, sahityaScript);
     const result = await onSavePdfToDrive(pdfBlob, filename, existingFileId);
     setSavedPdf(result);
   }
