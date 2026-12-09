@@ -8,9 +8,11 @@ import { formatAllSahityaAsText, formatSahityaSectionAsText } from '../utils/sec
 import {
   formatSahityaForScript,
   getSahityaFontClass,
+  getScriptLabels,
   parseSahityaFromScript,
   type SahityaScript,
 } from '../utils/transliteration';
+import { formatScaleForScript, parseScaleFromScript } from '../utils/swaraScript';
 
 interface MetadataPanelProps {
   score: CarnaticScore;
@@ -25,6 +27,7 @@ export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: Metada
   const avartaTotal = pattern.reduce((sum, n) => sum + n, 0);
   const autoLayout = computeTalaLayout(pattern, null);
   const activeLayout = computeTalaLayout(pattern, score.cycles_per_line);
+  const labels = getScriptLabels(sahityaScript);
 
   function copyWithFeedback(key: string, text: string) {
     if (!text) return;
@@ -153,29 +156,48 @@ export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: Metada
             </label>
           </div>
 
-          {/* Core metadata fields */}
+          {/* Core metadata fields (FR1: Indian terms & values toggle script; English labels & raga_note stay English) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {(
               [
-                ['title', 'Title', ''],
-                ['composer', 'Composer', 'e.g. Tyāgarāja, Muttusvāmi Dīkṣitar'],
-                ['raga', 'Rāga', ''],
-                ['raga_note', 'Rāga note (mēḷakarta / janya)', ''],
-                ['tala', 'Tāḷa', ''],
-                ['arohana', 'Ārōhaṇa (used for scale audit)', ''],
-                ['avarohana', 'Avarōhaṇa (used for scale audit)', ''],
+                ['title', 'Title', '', 'text'],
+                ['composer', 'Composer', 'e.g. Tyāgarāja, Muttusvāmi Dīkṣitar', 'text'],
+                ['raga', labels.raga, '', 'text'],
+                ['raga_note', 'Rāga note (mēḷakarta / janya)', '', 'english'],
+                ['tala', labels.tala, '', 'text'],
+                ['arohana', `${labels.arohana} (used for scale audit)`, '', 'scale'],
+                ['avarohana', `${labels.avarohana} (used for scale audit)`, '', 'scale'],
               ] as const
-            ).map(([field, label, placeholder]) => (
-              <label key={field} className="flex flex-col gap-0.5">
-                <span className="text-[10px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">{label}</span>
-                <input
-                  value={(score[field] as string) || ''}
-                  onChange={(e) => updateField(field, e.target.value)}
-                  placeholder={placeholder || undefined}
-                  className="font-sans text-sm text-[#2A2420] dark:text-[#EFEAE0] bg-transparent border-b border-[#E4D9C2] dark:border-[#342F29] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none py-0.5 placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
-                />
-              </label>
-            ))}
+            ).map(([field, label, placeholder, mode]) => {
+              const rawVal = (score[field] as string) || '';
+              const displayVal =
+                mode === 'text'
+                  ? formatSahityaForScript(rawVal, sahityaScript)
+                  : mode === 'scale'
+                    ? formatScaleForScript(rawVal, sahityaScript)
+                    : rawVal;
+              return (
+                <label key={field} className="flex flex-col gap-0.5">
+                  <span className="text-[10px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
+                    {label}
+                  </span>
+                  <input
+                    value={displayVal}
+                    onChange={(e) => {
+                      const nextVal =
+                        mode === 'text'
+                          ? parseSahityaFromScript(e.target.value, sahityaScript)
+                          : mode === 'scale'
+                            ? parseScaleFromScript(e.target.value, sahityaScript)
+                            : e.target.value;
+                      updateField(field, nextVal);
+                    }}
+                    placeholder={placeholder || undefined}
+                    className="font-sans text-sm text-[#2A2420] dark:text-[#EFEAE0] bg-transparent border-b border-[#E4D9C2] dark:border-[#342F29] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none py-0.5 placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
+                  />
+                </label>
+              );
+            })}
           </div>
 
           {/* Interactive cell_aksharas pattern editor */}
@@ -269,7 +291,7 @@ export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: Metada
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <div className="text-[10px] uppercase tracking-wider text-[#8A7A5C] dark:text-[#9E9281]">
-                  Sāhitya (running lyrics)
+                  {labels.sahitya} (running lyrics)
                 </div>
                 {sahitya.length > 0 && (
                   <button
@@ -308,10 +330,10 @@ export function MetadataPanel({ score, sahityaScript = 'iso', onChange }: Metada
               <div key={si} className="flex flex-col gap-1.5">
                 <div className="flex items-center gap-2">
                   <input
-                    value={sec.section}
+                    value={formatSahityaForScript(sec.section, sahityaScript)}
                     onChange={(e) => {
                       const next = deepClone(sahitya);
-                      next[si].section = e.target.value;
+                      next[si].section = parseSahityaFromScript(e.target.value, sahityaScript);
                       setSahitya(next);
                     }}
                     className="text-xs font-semibold uppercase tracking-wider text-[#1F4B4C] dark:text-[#66C2C4] bg-transparent border-b border-transparent focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none"

@@ -24,9 +24,11 @@ import {
 import {
   formatSahityaForScript,
   getSahityaFontClass,
+  getScriptLabels,
   SAHITYA_SCRIPT_OPTIONS,
   type SahityaScript,
 } from '../utils/transliteration';
+import { formatScaleForScript, getSwaraFontClass } from '../utils/swaraScript';
 import { TypesetRow } from './TypesetRow';
 
 interface FullScoreViewProps {
@@ -62,6 +64,7 @@ export function FullScoreView({
   const [savedPdf, setSavedPdf] = useState<SavedDrivePdfResult | null>(null);
   const [pdfError, setPdfError] = useState('');
   const activeLayout = computeTalaLayout(getPatternArray(score), score.cycles_per_line);
+  const labels = getScriptLabels(sahityaScript);
 
   function copyWithFeedback(key: string, text: string) {
     if (!text) return;
@@ -201,38 +204,51 @@ export function FullScoreView({
         {/* Header block matching notation-template.tex */}
         <header className="text-center pb-4 border-b border-[#D8CBAE] dark:border-[#342F29]">
           <h1 className="text-2xl font-bold tracking-tight mb-1.5">
-            {score.title || 'Untitled Score'}
+            {score.title ? formatSahityaForScript(score.title, sahityaScript) : 'Untitled Score'}
           </h1>
           <div className="text-sm leading-relaxed">
             {score.composer?.trim() && (
               <div>
-                Composer: <span className="font-semibold">{score.composer.trim()}</span>
+                Composer:{' '}
+                <span className="font-semibold">
+                  {formatSahityaForScript(score.composer.trim(), sahityaScript)}
+                </span>
               </div>
             )}
             <div>
-              Rāga: <span className="font-semibold">{score.raga || '—'}</span>
+              {labels.raga}:{' '}
+              <span className="font-semibold">
+                {score.raga ? formatSahityaForScript(score.raga, sahityaScript) : '—'}
+              </span>
               {score.raga_note ? (
                 <span className="text-[#5B5044] dark:text-[#C6BCAE] ml-2">({score.raga_note})</span>
               ) : null}
             </div>
             <div>
-              Tāḷa: <span className="font-semibold">{score.tala || '—'}</span>
+              {labels.tala}:{' '}
+              <span className="font-semibold">
+                {score.tala ? formatSahityaForScript(score.tala, sahityaScript) : '—'}
+              </span>
             </div>
             {(score.arohana || score.avarohana) && (
-              <div className="mt-1 text-xs font-mono text-[#3E362E] dark:text-[#D4C9BA]">
-                Ārōhaṇa: {score.arohana || '—'}
+              <div
+                className={`mt-1 text-xs ${getSwaraFontClass(sahityaScript)} text-[#3E362E] dark:text-[#D4C9BA]`}
+              >
+                <span className="font-sans">{labels.arohana}:</span>{' '}
+                {score.arohana ? formatScaleForScript(score.arohana, sahityaScript) : '—'}
                 <span className="mx-4 text-[#C9BDA0] dark:text-[#5B5349]">·</span>
-                Avarōhaṇa: {score.avarohana || '—'}
+                <span className="font-sans">{labels.avarohana}:</span>{' '}
+                {score.avarohana ? formatScaleForScript(score.avarohana, sahityaScript) : '—'}
               </div>
             )}
           </div>
         </header>
 
-        {/* Running Sahitya */}
+        {/* Running Sahitya — one lyric line per line (FR3) */}
         {score.sahitya && score.sahitya.length > 0 && (
           <section className="py-4 border-b border-[#D8CBAE] dark:border-[#342F29]">
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <h2 className="text-sm font-bold">Sāhitya</h2>
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <h2 className="text-sm font-bold">{labels.sahitya}</h2>
               <button
                 type="button"
                 onClick={() =>
@@ -255,42 +271,49 @@ export function FullScoreView({
                 )}
               </button>
             </div>
-            <div className="flex flex-col gap-1.5 text-sm">
-              {score.sahitya.map((sec, i) => (
-                <div key={i} className="group flex items-baseline justify-between gap-2">
-                  <div>
-                    <span className="italic font-semibold mr-3">{sec.section}</span>
-                    <span className={`text-[13px] ${getSahityaFontClass(sahityaScript)}`}>
-                      {sec.lines
-                        .filter(Boolean)
-                        .map((l) => formatSahityaForScript(l, sahityaScript))
-                        .join('  |  ')}
-                      {sec.lines.some(Boolean) ? '  ‖' : ''}
-                    </span>
+            <div className="flex flex-col gap-2.5 text-sm">
+              {score.sahitya.map((sec, i) => {
+                const nonEmptyLines = sec.lines.filter((l) => l.trim().length > 0);
+                return (
+                  <div key={i} className="group flex items-start justify-between gap-3 print-avoid-break">
+                    <div className="flex items-start gap-3 flex-1 min-w-0">
+                      <span className="italic font-semibold w-24 shrink-0 text-[13px] leading-relaxed">
+                        {formatSahityaForScript(sec.section, sahityaScript)}
+                      </span>
+                      <div className={`flex-1 min-w-0 flex flex-col gap-0.5 text-[13px] leading-relaxed ${getSahityaFontClass(sahityaScript)}`}>
+                        {nonEmptyLines.length > 0 ? (
+                          nonEmptyLines.map((l, li) => (
+                            <div key={li}>{formatSahityaForScript(l, sahityaScript)}</div>
+                          ))
+                        ) : (
+                          <div className="text-[#A09175] dark:text-[#696054]">—</div>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyWithFeedback(
+                          `score-sahitya-${i}`,
+                          formatSahityaSectionAsText(sec, sahityaScript),
+                        )
+                      }
+                      title={`Copy ${formatSahityaForScript(sec.section, sahityaScript)} in the active script`}
+                      className="no-print font-sans shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+                    >
+                      {copiedKey === `score-sahitya-${i}` ? (
+                        <>
+                          <Check size={11} className="text-[#3F6B4A] dark:text-[#7FD197]" /> Copied
+                        </>
+                      ) : (
+                        <>
+                          <ClipboardCopy size={11} /> Copy
+                        </>
+                      )}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      copyWithFeedback(
-                        `score-sahitya-${i}`,
-                        formatSahityaSectionAsText(sec, sahityaScript),
-                      )
-                    }
-                    title={`Copy ${sec.section} in the active script`}
-                    className="no-print font-sans shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
-                  >
-                    {copiedKey === `score-sahitya-${i}` ? (
-                      <>
-                        <Check size={11} className="text-[#3F6B4A] dark:text-[#7FD197]" /> Copied
-                      </>
-                    ) : (
-                      <>
-                        <ClipboardCopy size={11} /> Copy
-                      </>
-                    )}
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
@@ -330,7 +353,7 @@ export function FullScoreView({
                   <div className="flex items-center justify-between gap-2 mt-4 mb-1.5">
                     {block.section ? (
                       <h3 className="text-base font-bold text-[#1F4B4C] dark:text-[#66C2C4]">
-                        {block.section}
+                        {formatSahityaForScript(block.section, sahityaScript)}
                       </h3>
                     ) : (
                       <span />

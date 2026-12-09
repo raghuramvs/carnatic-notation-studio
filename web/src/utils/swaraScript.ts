@@ -243,3 +243,77 @@ export function parseSwaraInputStream(raw: string): string[] {
 
   return out;
 }
+
+// =========================================================================
+// Invertible Ārōhaṇa / Avarōhaṇa scale transliteration
+//   e.g. "S R2 G2 M1 D2 S'" <-> "ಸ ರಿ₂ ಗ₂ ಮ₁ ಧ₂ ಸ'" <-> "स रि₂ ग₂ म₁ ध₂ स'"
+// =========================================================================
+
+const DIGIT_TO_SUB: Record<string, string> = {
+  '1': '₁',
+  '2': '₂',
+  '3': '₃',
+};
+
+const SUB_TO_DIGIT: Record<string, string> = {
+  '₁': '1',
+  '₂': '2',
+  '₃': '3',
+};
+
+/**
+ * Formats an ārōhaṇa/avarōhaṇa scale string (e.g. `"S R2 G2 M1 D2 S'"`) into
+ * Kannada (`"ಸ ರಿ₂ ಗ₂ ಮ₁ ಧ₂ ಸ'"`) or Devanagari (`"स रि₂ ग₂ म₁ ध₂ स'"`).
+ * Returns the original Latin scale in ISO 15919 / Harvard-Kyoto modes.
+ */
+export function formatScaleForScript(scale: string, script: SahityaScript): string {
+  if (!scale || !isIndicSwaraScript(script)) return scale;
+
+  let out = '';
+  for (let i = 0; i < scale.length; i++) {
+    const ch = scale[i];
+    const upper = ch.toUpperCase();
+    if (VALID_SWARAS.has(upper)) {
+      out += formatSwaraGlyph(upper, script, false);
+    } else if (DIGIT_TO_SUB[ch]) {
+      out += DIGIT_TO_SUB[ch];
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+/**
+ * Parses a scale string typed or edited in Kannada or Devanagari back into
+ * canonical Latin format (`"S R2 G2 M1 D2 S'"`), preserving spaces, digits,
+ * octave marks (`'`, `.`), and punctuation.
+ */
+export function parseScaleFromScript(input: string, script: SahityaScript): string {
+  if (!input || !isIndicSwaraScript(script)) return input;
+
+  let out = '';
+  let i = 0;
+  while (i < input.length) {
+    let matched = false;
+    for (const [glyph, canonical] of INDIC_SWARA_PARSE_TABLE) {
+      if (input.startsWith(glyph, i)) {
+        out += canonical.join('');
+        i += glyph.length;
+        matched = true;
+        break;
+      }
+    }
+    if (matched) continue;
+
+    const ch = input[i];
+    if (SUB_TO_DIGIT[ch]) {
+      out += SUB_TO_DIGIT[ch];
+    } else {
+      out += ch;
+    }
+    i += 1;
+  }
+  return out;
+}
+

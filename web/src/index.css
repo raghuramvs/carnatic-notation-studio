@@ -85,6 +85,10 @@ html.dark {
     overflow: visible !important;
   }
 
+  .print-sheet input::placeholder {
+    color: transparent !important;
+  }
+
   .print-avoid-break {
     break-inside: avoid;
     page-break-inside: avoid;
@@ -124,4 +128,8 @@ html.dark {
 
 .pdf-capture .no-print {
   display: none !important;
+}
+
+.pdf-capture input::placeholder {
+  color: transparent !important;
 }

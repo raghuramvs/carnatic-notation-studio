@@ -79,6 +79,55 @@ export const HK_REFERENCE_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['H', 'ḥ'],
 ];
 
+export interface ScriptLabels {
+  raga: string;
+  tala: string;
+  arohana: string;
+  avarohana: string;
+  sahitya: string;
+}
+
+/**
+ * Localized Indian-term headings across all 4 script modes.
+ * English-only labels ("Composer", "Rāga note", "Editorial notes") stay in English.
+ */
+export function getScriptLabels(script: SahityaScript): ScriptLabels {
+  switch (script) {
+    case 'hk':
+      return {
+        raga: 'rAga',
+        tala: 'tALa',
+        arohana: 'ArOhaNa',
+        avarohana: 'avarOhaNa',
+        sahitya: 'sAhitya',
+      };
+    case 'kn':
+      return {
+        raga: 'ರಾಗ',
+        tala: 'ತಾಳ',
+        arohana: 'ಆರೋಹಣ',
+        avarohana: 'ಅವರೋಹಣ',
+        sahitya: 'ಸಾಹಿತ್ಯ',
+      };
+    case 'deva':
+      return {
+        raga: 'राग',
+        tala: 'ताल',
+        arohana: 'आरोहण',
+        avarohana: 'अवरोहण',
+        sahitya: 'साहित्य',
+      };
+    default:
+      return {
+        raga: 'Rāga',
+        tala: 'Tāḷa',
+        arohana: 'Ārōhaṇa',
+        avarohana: 'Avarōhaṇa',
+        sahitya: 'Sāhitya',
+      };
+  }
+}
+
 const ISO_VOCALIC_L = 'l\u0325';
 const ISO_VOCALIC_LL = 'l\u0325\u0304';
 const ZWJ = '\u200d';
@@ -186,7 +235,9 @@ export function hkToIso(input: string): string {
 
 export function isoToHk(input: string): string {
   if (!input) return '';
-  const nfc = input.normalize('NFC');
+  // Lowercase first so proper-noun Latin capitals (e.g. "Tyāgarāja", "Rūpaka")
+  // don't collide with Harvard-Kyoto uppercase diacritics (T=ṭ, R=ṛ, M=ṃ, etc.).
+  const nfc = input.normalize('NFC').toLowerCase();
   let out = '';
   let i = 0;
 

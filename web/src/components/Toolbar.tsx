@@ -10,6 +10,7 @@ import {
   ClipboardCopy,
   LogOut,
   Eye,
+  PenLine,
   LayoutGrid,
   Type,
   PanelLeft,
@@ -24,7 +25,7 @@ import type { ScoreAuditSummary } from '../utils/scoreMath';
 import type { Theme } from '../utils/useTheme';
 
 export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'local' | 'auth-expired' | 'error';
-export type ViewMode = 'freetext' | 'cells' | 'preview';
+export type ViewMode = 'freetext' | 'cells' | 'preview' | 'score-edit';
 
 interface ToolbarProps {
   hasScore: boolean;
@@ -196,6 +197,28 @@ export function Toolbar({
             }`}
           >
             <Eye size={12} /> Score View
+          </button>
+          <button
+            type="button"
+            onClick={() => onViewModeChange('score-edit')}
+            title="Edit metadata, sāhitya, and notation directly on the score sheet (Beta)"
+            className={`flex items-center gap-1 px-2 py-1 rounded-xs cursor-pointer ${
+              viewMode === 'score-edit'
+                ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
+                : 'text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4]'
+            }`}
+          >
+            <PenLine size={12} />
+            <span>Score Edit</span>
+            <span
+              className={`text-[9px] font-semibold uppercase px-1 py-0 rounded ${
+                viewMode === 'score-edit'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-[#A9762F]/15 text-[#A9762F] dark:text-[#F0BE66]'
+              }`}
+            >
+              Beta
+            </span>
           </button>
         </div>
       )}

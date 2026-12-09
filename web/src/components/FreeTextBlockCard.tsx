@@ -177,8 +177,10 @@ export function FreeTextBlockCard({
         />
 
         <input
-          value={block.section || ''}
-          onChange={(e) => updateField('section', e.target.value || undefined)}
+          value={formatSahityaForScript(block.section || '', sahityaScript)}
+          onChange={(e) =>
+            updateField('section', parseSahityaFromScript(e.target.value, sahityaScript) || undefined)
+          }
           placeholder="section (e.g. Pallavi)"
           className="w-40 text-xs uppercase tracking-wider font-semibold text-[#1F4B4C] dark:text-[#66C2C4] bg-transparent border-b border-transparent focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none placeholder:normal-case placeholder:font-normal placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
         />
@@ -353,7 +355,7 @@ export function FreeTextBlockCard({
                         title={`Load "${formatSahityaForScript(hl.text, sahityaScript)}" and start Tap-to-Place`}
                       >
                         <span className="font-sans text-[9px] uppercase text-[#8A7A5C] dark:text-[#9E9281] mr-1">
-                          {hl.label}:
+                          {formatSahityaForScript(hl.label, sahityaScript)}:
                         </span>
                         <span className={getSahityaFontClass(sahityaScript)}>
                           {formatSahityaForScript(hl.text, sahityaScript)}

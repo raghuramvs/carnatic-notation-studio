@@ -25,7 +25,7 @@ import { formatNotationSectionAsText, getNotationSectionBlocks } from './utils/s
 import { renderScoreToLatex } from './utils/latexExport';
 import { useHistory } from './utils/useHistory';
 import { useTheme } from './utils/useTheme';
-import type { SahityaScript } from './utils/transliteration';
+import { formatSahityaForScript, type SahityaScript } from './utils/transliteration';
 import {
   loadStoredSession,
   signInWithGoogle,
@@ -54,6 +54,7 @@ import { MetadataPanel } from './components/MetadataPanel';
 import { BlockCard } from './components/BlockCard';
 import { FreeTextBlockCard } from './components/FreeTextBlockCard';
 import { FullScoreView } from './components/FullScoreView';
+import { ScoreEditView } from './components/ScoreEditView';
 import { NewScoreModal } from './components/NewScoreModal';
 import { ImportJsonModal } from './components/ImportJsonModal';
 import { SaveAsProjectModal } from './components/SaveAsProjectModal';
@@ -495,10 +496,17 @@ export default function App() {
     <div className="min-h-screen bg-[#FAF5EA] dark:bg-[#141311] text-[#2A2420] dark:text-[#EFEAE0] flex flex-col">
       <Toolbar
         hasScore={Boolean(score)}
-        projectName={currentProjectName}
-        title={score?.title || ''}
+        projectName={
+          currentProjectName ? formatSahityaForScript(currentProjectName, sahityaScript) : null
+        }
+        title={score?.title ? formatSahityaForScript(score.title, sahityaScript) : ''}
         subtitle={
-          score ? [score.composer, score.raga, score.tala].filter(Boolean).join(' · ') : ''
+          score
+            ? [score.composer, score.raga, score.tala]
+                .filter(Boolean)
+                .map((s) => formatSahityaForScript(s!, sahityaScript))
+                .join(' · ')
+            : ''
         }
         audit={audit}
         viewMode={viewMode}
@@ -554,7 +562,7 @@ export default function App() {
         )}
 
         <main className="flex-1 min-w-0 flex flex-col">
-          {score && viewMode !== 'preview' && (
+          {score && viewMode !== 'preview' && viewMode !== 'score-edit' && (
             <DiacriticBar
               sahityaScript={sahityaScript}
               onChangeSahityaScript={setSahityaScript}
@@ -656,6 +664,60 @@ export default function App() {
                 )}
               </div>
             </div>
+          ) : viewMode === 'score-edit' ? (
+            <ScoreEditView
+              score={score}
+              projectName={currentProjectName}
+              rootFolderName={rootFolderName}
+              allowedSwaras={allowedSwaras}
+              sahityaScript={sahityaScript}
+              canSaveToDrive={!session.isDevDemo}
+              onChangeScore={setScore}
+              onChangeSahityaScript={setSahityaScript}
+              onUpdateBlock={updateBlock}
+              onDuplicateBlock={duplicateBlock}
+              onInsertBlockBelow={insertBlockBelow}
+              onMoveBlock={moveBlock}
+              onRemoveBlock={removeBlock}
+              onAddNewLine={addNewLine}
+              onAddEduppuBridge={addEduppuBridge}
+              onDownloadLatex={() =>
+                downloadText(
+                  slugifyFilename(currentProjectName || score.title, 'tex'),
+                  renderScoreToLatex(score),
+                  'application/x-tex',
+                )
+              }
+              onListProjectPdfs={async () => {
+                try {
+                  return await listProjectPdfs(session.accessToken, {
+                    project: activeProject,
+                    rootFolderName,
+                  });
+                } catch (err) {
+                  if (err instanceof DriveAuthError) {
+                    setSaveStatus('auth-expired');
+                    setSaveError(err.message);
+                  }
+                  throw err;
+                }
+              }}
+              onSavePdfToDrive={async (pdfBlob, filename, existingFileId) => {
+                try {
+                  return await savePdfToDrive(session.accessToken, pdfBlob, filename, {
+                    project: activeProject,
+                    rootFolderName,
+                    existingFileId,
+                  });
+                } catch (err) {
+                  if (err instanceof DriveAuthError) {
+                    setSaveStatus('auth-expired');
+                    setSaveError(err.message);
+                  }
+                  throw err;
+                }
+              }}
+            />
           ) : viewMode === 'preview' ? (
             <FullScoreView
               score={score}

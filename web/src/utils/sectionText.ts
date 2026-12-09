@@ -15,11 +15,12 @@ export function formatSahityaSectionAsText(
   sec: SahityaSection,
   script: SahityaScript,
 ): string {
+  const heading = formatSahityaForScript(sec.section, script);
   const lines = sec.lines
     .map((l) => formatSahityaForScript(l.trim(), script))
     .filter(Boolean);
-  if (lines.length === 0) return sec.section;
-  return `${sec.section}\n${lines.join('\n')}`;
+  if (lines.length === 0) return heading;
+  return `${heading}\n${lines.join('\n')}`;
 }
 
 /**
@@ -124,7 +125,7 @@ export function formatNotationSectionAsText(
 
   sectionBlocks.forEach((block, idx) => {
     if (idx === 0 && block.section) {
-      outLines.push(block.section);
+      outLines.push(formatSahityaForScript(block.section, script));
     }
     if (block.label) {
       outLines.push(block.label);

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { ScoreCell, ScoreUnit } from '../types/score';
 import {
   buildCellDisplayTokens,
+  formatScaleForScript,
   formatSwaraGlyph,
+  parseScaleFromScript,
   parseSwaraInputStream,
 } from './swaraScript';
 
@@ -132,5 +134,15 @@ describe('swaraScript — invertible Kannada & Devanagari swara rendering', () =
       ',',
     ]);
     expect(parseSwaraInputStream('s , r g m ,')).toEqual(['S', ',', 'R', 'G', 'M', ',']);
+  });
+
+  it('invertibly transliterates arohana/avarohana scales into Kannada and Devanagari', () => {
+    const arohana = "S R2 G2 M1 D2 S'";
+    const kn = formatScaleForScript(arohana, 'kn');
+    const deva = formatScaleForScript(arohana, 'deva');
+    expect(kn).toBe("ಸ ರಿ₂ ಗ₂ ಮ₁ ಧ₂ ಸ'");
+    expect(deva).toBe("स रि₂ ग₂ म₁ ध₂ स'");
+    expect(parseScaleFromScript(kn, 'kn')).toBe(arohana);
+    expect(parseScaleFromScript(deva, 'deva')).toBe(arohana);
   });
 });

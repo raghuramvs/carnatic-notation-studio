@@ -110,4 +110,13 @@ describe('transliteration — 4-way invertible ISO 15919 <-> HK <-> Kannada <-> 
       expect(isoToHk(hkToIso(prefix))).toBe(prefix);
     }
   });
+
+  it('converts capitalized proper-noun metadata cleanly to HK without retroflex/long-vowel collisions', () => {
+    expect(isoToHk('Tyāgarāja')).toBe('tyAgarAja');
+    expect(hkToIso(isoToHk('Tyāgarāja'))).toBe('tyāgarāja');
+    expect(isoToHk('Rūpaka')).toBe('rUpaka');
+    expect(hkToIso(isoToHk('Rūpaka'))).toBe('rūpaka');
+    expect(isoToHk('Muttusvāmi Dīkṣitar')).toBe('muttusvAmi dIkSitar');
+    expect(hkToIso(isoToHk('Muttusvāmi Dīkṣitar'))).toBe('muttusvāmi dīkṣitar');
+  });
 });

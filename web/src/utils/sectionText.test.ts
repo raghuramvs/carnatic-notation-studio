@@ -18,13 +18,13 @@ describe('sectionText — copy entire sections in any script mode', () => {
       'Pallavi\nsadāśiva ninnē nammukoṇṭinē\ntadēka dhyānamuga yunnānurā',
     );
     expect(formatSahityaSectionAsText(sec, 'hk')).toBe(
-      'Pallavi\nsadAziva ninnE nammukoNTinE\ntadEka dhyAnamuga yunnAnurA',
+      'pallavi\nsadAziva ninnE nammukoNTinE\ntadEka dhyAnamuga yunnAnurA',
     );
     expect(formatSahityaSectionAsText(sec, 'kn')).toBe(
-      'Pallavi\nಸದಾಶಿವ ನಿನ್ನೇ ನಮ್ಮುಕೊಣ್ಟಿನೇ\nತದೇಕ ಧ್ಯಾನಮುಗ ಯುನ್ನಾನುರಾ',
+      'ಪಲ್ಲವಿ\nಸದಾಶಿವ ನಿನ್ನೇ ನಮ್ಮುಕೊಣ್ಟಿನೇ\nತದೇಕ ಧ್ಯಾನಮುಗ ಯುನ್ನಾನುರಾ',
     );
     expect(formatSahityaSectionAsText(sec, 'deva')).toBe(
-      'Pallavi\nसदाशिव निन्ने नम्मुकॊण्टिने\nतदेक ध्यानमुग युन्नानुरा',
+      'पल्लवि\nसदाशिव निन्ने नम्मुकॊण्टिने\nतदेक ध्यानमुग युन्नानुरा',
     );
 
     expect(formatAllSahityaAsText(SAMPLE_SCORE.sahitya!, 'hk')).toContain(
@@ -47,12 +47,12 @@ describe('sectionText — copy entire sections in any script mode', () => {
 
     const layout = computeTalaLayout(SAMPLE_SCORE.cell_aksharas as number[]);
     const textHk = formatNotationSectionAsText(blocks, 0, layout, 'hk');
-    expect(textHk).toContain('Pallavi');
+    expect(textHk).toContain('pallavi');
     expect(textHk).toContain('1. ||');
     expect(textHk).toContain('2. ||');
     expect(textHk).toContain('dA');
     expect(textHk).toContain('zi');
-    expect(textHk).not.toContain('Anupallavi');
+    expect(textHk).not.toContain('anupallavi');
 
     const textKn = formatNotationSectionAsText(blocks, 0, layout, 'kn');
     expect(textKn).toContain('ದಾ');

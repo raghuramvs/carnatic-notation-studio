@@ -13,7 +13,11 @@ import {
 import type { ScoreBlock, ScoreCell } from '../types/score';
 import { deepClone, scaffoldCell } from '../utils/scoreMath';
 import { computeTalaLayout } from '../utils/talaLayout';
-import type { SahityaScript } from '../utils/transliteration';
+import {
+  formatSahityaForScript,
+  parseSahityaFromScript,
+  type SahityaScript,
+} from '../utils/transliteration';
 import { CellEditor } from './CellEditor';
 import { TypesetRow } from './TypesetRow';
 
@@ -136,8 +140,10 @@ export function BlockCard({
         />
 
         <input
-          value={block.section || ''}
-          onChange={(e) => updateField('section', e.target.value || undefined)}
+          value={formatSahityaForScript(block.section || '', sahityaScript)}
+          onChange={(e) =>
+            updateField('section', parseSahityaFromScript(e.target.value, sahityaScript) || undefined)
+          }
           placeholder="section (e.g. Pallavi)"
           className="w-40 text-xs uppercase tracking-wider font-semibold text-[#1F4B4C] dark:text-[#66C2C4] bg-transparent border-b border-transparent focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none placeholder:normal-case placeholder:font-normal placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054]"
         />
