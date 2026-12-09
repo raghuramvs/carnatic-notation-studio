@@ -9,6 +9,8 @@ import React, {
 import {
   Copy,
   Plus,
+  Heading1,
+  Heading2,
   ArrowUp,
   ArrowDown,
   Trash2,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   DUR,
+  type HeadingLevel,
   type OctaveMark,
   type SangatiBlock,
   type ScoreUnit,
@@ -96,6 +99,7 @@ interface SheetSangatiRowProps {
   onChange: (nextBlock: SangatiBlock) => void;
   onDuplicate: () => void;
   onInsertBelow: () => void;
+  onInsertHeadingBelow: (level: HeadingLevel) => void;
   onMove: (delta: -1 | 1) => void;
   onRemove: () => void;
 }
@@ -155,6 +159,7 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
       onChange,
       onDuplicate,
       onInsertBelow,
+      onInsertHeadingBelow,
       onMove,
       onRemove,
     },
@@ -1269,10 +1274,26 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
             <button
               type="button"
               onClick={onInsertBelow}
-              title="Insert blank sangati below"
+              title="Insert blank line below"
               className="p-1 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
             >
               <Plus size={12} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onInsertHeadingBelow(1)}
+              title="Insert H1 section heading below"
+              className="p-1 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+            >
+              <Heading1 size={12} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onInsertHeadingBelow(2)}
+              title="Insert H2 subsection heading below"
+              className="p-1 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#A9762F] dark:hover:text-[#D9A24E] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+            >
+              <Heading2 size={12} />
             </button>
             <button
               type="button"

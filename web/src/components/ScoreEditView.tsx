@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Printer,
   FileCode2,
@@ -58,7 +58,7 @@ import {
   formatSahityaSectionAsText,
 } from '../utils/sectionText';
 import {
-  getHeadingChildCounts,
+  getHeadingSubtreeRange,
   getVisibleBlockIndices,
 } from '../utils/sectionHierarchy';
 import {
@@ -82,6 +82,7 @@ import {
   type SheetSangatiHandle,
 } from './SheetSangatiRow';
 import { SavePdfModal } from './SavePdfModal';
+import { BlockInsertDivider } from './BlockInsertDivider';
 
 interface ScoreEditViewProps {
   score: CarnaticScore;
@@ -98,6 +99,9 @@ interface ScoreEditViewProps {
   onUpdateBlock: (index: number, nextBlock: ScoreBlock) => void;
   onDuplicateBlock: (index: number) => void;
   onInsertBlockBelow: (index: number) => void;
+  onInsertLineAt: (index: number) => void;
+  onInsertHeadingAt: (index: number, level: HeadingLevel) => void;
+  onInsertHeadingBelow: (index: number, level: HeadingLevel) => void;
   onMoveBlock: (index: number, delta: -1 | 1) => void;
   onRemoveBlock: (index: number) => void;
   onAddNewLine: () => void;
@@ -127,6 +131,9 @@ export function ScoreEditView({
   onUpdateBlock,
   onDuplicateBlock,
   onInsertBlockBelow,
+  onInsertLineAt,
+  onInsertHeadingAt,
+  onInsertHeadingBelow,
   onMoveBlock,
   onRemoveBlock,
   onAddNewLine,
@@ -1364,7 +1371,7 @@ export function ScoreEditView({
           </p>
 
           {/* Editable Notation Body (FR4 & FR5 + Independent Collapsible H1/H2 Hierarchy) */}
-          <section className="mt-2 flex flex-col gap-2">
+          <section className="mt-2 flex flex-col gap-0.5">
             {collapsedHeadings.size > 0 && (
               <div className="no-print flex items-center justify-end">
                 <button
@@ -1377,192 +1384,231 @@ export function ScoreEditView({
               </div>
             )}
 
+            {score.blocks.length > 0 && (
+              <BlockInsertDivider
+                compact
+                onInsertLine={() => onInsertLineAt(0)}
+                onInsertHeading={(lvl) => onInsertHeadingAt(0, lvl)}
+              />
+            )}
+
             {score.blocks.map((block, bi) => {
               if (!visibleIndices.has(bi)) return null;
+
+              const afterIndex =
+                isHeadingBlock(block) && collapsedHeadings.has(bi)
+                  ? getHeadingSubtreeRange(score.blocks, bi).end
+                  : bi + 1;
 
               if (isHeadingBlock(block)) {
                 const isH2 = block.level === 2;
                 const isCollapsed = collapsedHeadings.has(bi);
-                const { sangatiCount, subsectionCount } = getHeadingChildCounts(score.blocks, bi);
-                const summaryParts: string[] = [];
-                if (subsectionCount > 0) {
-                  summaryParts.push(
-                    `${subsectionCount} subsection${subsectionCount === 1 ? '' : 's'}`,
-                  );
-                }
-                summaryParts.push(`${sangatiCount} saṅgati${sangatiCount === 1 ? '' : 's'}`);
-                const summaryText = summaryParts.join(' · ');
                 const copyKey = `se-head-${bi}`;
 
                 return (
-                  <div
-                    key={bi}
-                    className={`group/head flex items-center gap-1.5 rounded-md px-1 -mx-1 transition-colors hover:bg-[#FAF5EA]/50 dark:hover:bg-[#25221D]/50 ${
-                      isH2 ? 'mt-3 mb-0.5 pl-3 border-l-2 border-[#D8CBAE] dark:border-[#453E36]' : 'mt-5 mb-1'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onToggleHeadingCollapse(bi)}
-                      title={
-                        isCollapsed
-                          ? `Expand ${isH2 ? 'subsection' : 'section'} (${summaryText})`
-                          : `Collapse ${isH2 ? 'subsection' : 'section'} (${summaryText})`
-                      }
-                      className={`no-print p-0.5 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer transition-opacity ${
-                        isCollapsed
-                          ? 'opacity-100'
-                          : 'opacity-45 group-hover/head:opacity-100 focus:opacity-100'
+                  <Fragment key={bi}>
+                    <div
+                      className={`group/head flex items-center gap-1.5 rounded-md px-1 -mx-1 transition-colors hover:bg-[#FAF5EA]/50 dark:hover:bg-[#25221D]/50 ${
+                        isH2 ? 'mt-2 pl-3 border-l-2 border-[#D8CBAE] dark:border-[#453E36]' : 'mt-3'
                       }`}
                     >
-                      {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
-                    </button>
-
-                    <input
-                      value={formatSahityaForScript(block.text, sahityaScript)}
-                      onChange={(e) =>
-                        onUpdateBlock(bi, {
-                          ...block,
-                          text: parseSahityaFromScript(e.target.value, sahityaScript),
-                        })
-                      }
-                      placeholder={
-                        isH2 ? 'Subsection heading (H2)…' : 'Section heading (H1)…'
-                      }
-                      className={`flex-1 min-w-[140px] bg-transparent border-b border-transparent hover:border-[#D8CBAE] dark:hover:border-[#453E36] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none placeholder:font-normal placeholder:text-xs placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${
-                        isH2
-                          ? 'text-sm font-semibold text-[#4A4138] dark:text-[#D4C9BA]'
-                          : 'text-base font-bold text-[#1F4B4C] dark:text-[#66C2C4]'
-                      }`}
-                    />
-
-                    {isCollapsed && (
                       <button
                         type="button"
                         onClick={() => onToggleHeadingCollapse(bi)}
-                        className="no-print text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#1F4B4C]/12 dark:bg-[#58B4B6]/20 text-[#1F4B4C] dark:text-[#66C2C4] cursor-pointer"
+                        title={
+                          isCollapsed
+                            ? `Expand ${isH2 ? 'subsection' : 'section'}`
+                            : `Collapse ${isH2 ? 'subsection' : 'section'}`
+                        }
+                        className={`no-print p-0.5 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer transition-opacity ${
+                          isCollapsed
+                            ? 'opacity-100'
+                            : 'opacity-45 group-hover/head:opacity-100 focus:opacity-100'
+                        }`}
                       >
-                        {summaryText} · click to expand
+                        {isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
                       </button>
-                    )}
 
-                    {/* Quiet Hover Action Rail for Heading */}
-                    <div className="no-print shrink-0 flex items-center gap-0.5 opacity-0 group-hover/head:opacity-100 focus-within:opacity-100 transition-opacity">
-                      <div className="flex items-center rounded border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#1A1815] p-0.5 text-[9px] font-semibold mr-1">
+                      <input
+                        data-heading-input={bi}
+                        value={formatSahityaForScript(block.text, sahityaScript)}
+                        onChange={(e) =>
+                          onUpdateBlock(bi, {
+                            ...block,
+                            text: parseSahityaFromScript(e.target.value, sahityaScript),
+                          })
+                        }
+                        placeholder={
+                          isH2 ? 'Subsection heading (H2)…' : 'Section heading (H1)…'
+                        }
+                        className={`flex-1 min-w-[140px] bg-transparent border-b border-transparent hover:border-[#D8CBAE] dark:hover:border-[#453E36] focus:border-[#1F4B4C] dark:focus:border-[#58B4B6] outline-none placeholder:font-normal placeholder:text-xs placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${
+                          isH2
+                            ? 'text-sm font-semibold text-[#4A4138] dark:text-[#D4C9BA]'
+                            : 'text-base font-bold text-[#1F4B4C] dark:text-[#66C2C4]'
+                        }`}
+                      />
+
+                      {isCollapsed && (
                         <button
                           type="button"
-                          onClick={() => onUpdateBlock(bi, { ...block, level: 1 as const })}
-                          className={`px-1 py-0 rounded-xs cursor-pointer ${
-                            !isH2
-                              ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
-                              : 'text-[#8A7A5C] hover:text-[#1F4B4C]'
-                          }`}
+                          onClick={() => onToggleHeadingCollapse(bi)}
+                          className="no-print text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#1F4B4C]/12 dark:bg-[#58B4B6]/20 text-[#1F4B4C] dark:text-[#66C2C4] cursor-pointer"
                         >
-                          H1
+                          Collapsed · click to expand
+                        </button>
+                      )}
+
+                      {/* Quiet Hover Action Rail for Heading */}
+                      <div className="no-print shrink-0 flex items-center gap-0.5 opacity-0 group-hover/head:opacity-100 focus-within:opacity-100 transition-opacity">
+                        <div className="flex items-center rounded border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#1A1815] p-0.5 text-[9px] font-semibold mr-1">
+                          <button
+                            type="button"
+                            onClick={() => onUpdateBlock(bi, { ...block, level: 1 as const })}
+                            className={`px-1 py-0 rounded-xs cursor-pointer ${
+                              !isH2
+                                ? 'bg-[#1F4B4C] dark:bg-[#276466] text-white'
+                                : 'text-[#8A7A5C] hover:text-[#1F4B4C]'
+                            }`}
+                          >
+                            H1
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onUpdateBlock(bi, { ...block, level: 2 as const })}
+                            className={`px-1 py-0 rounded-xs cursor-pointer ${
+                              isH2
+                                ? 'bg-[#A9762F] text-white'
+                                : 'text-[#8A7A5C] hover:text-[#A9762F]'
+                            }`}
+                          >
+                            H2
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyWithFeedback(
+                              copyKey,
+                              formatNotationSectionAsText(
+                                score.blocks,
+                                bi,
+                                activeLayout,
+                                sahityaScript,
+                              ),
+                            )
+                          }
+                          title={`Copy ${isH2 ? 'subsection' : 'section'}`}
+                          className="flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+                        >
+                          {copiedKey === copyKey ? (
+                            <>
+                              <Check size={11} className="text-[#3F6B4A] dark:text-[#7FD197]" /> Copied
+                            </>
+                          ) : (
+                            <>
+                              <ClipboardCopy size={11} /> Copy
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onInsertBlockBelow(bi)}
+                          title="Insert blank line below heading"
+                          className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+                        >
+                          <Plus size={12} />
                         </button>
                         <button
                           type="button"
-                          onClick={() => onUpdateBlock(bi, { ...block, level: 2 as const })}
-                          className={`px-1 py-0 rounded-xs cursor-pointer ${
-                            isH2
-                              ? 'bg-[#A9762F] text-white'
-                              : 'text-[#8A7A5C] hover:text-[#A9762F]'
-                          }`}
+                          onClick={() => onInsertHeadingBelow(bi, 1)}
+                          title="Insert H1 section heading below"
+                          className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
                         >
-                          H2
+                          <Heading1 size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onInsertHeadingBelow(bi, 2)}
+                          title="Insert H2 subsection heading below"
+                          className="p-1 rounded text-[#8A7A5C] hover:text-[#A9762F] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+                        >
+                          <Heading2 size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={bi === 0}
+                          onClick={() => onMoveBlock(bi, -1)}
+                          title="Move heading up"
+                          className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowUp size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={bi === score.blocks.length - 1}
+                          onClick={() => onMoveBlock(bi, 1)}
+                          title="Move heading down"
+                          className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowDown size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveBlock(bi)}
+                          title="Remove heading"
+                          className="p-1 rounded text-[#C9BDA0] hover:text-[#B23A3A] hover:bg-[#FDF2F2] dark:hover:bg-[#3A1E1E] cursor-pointer"
+                        >
+                          <Trash2 size={12} />
                         </button>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          copyWithFeedback(
-                            copyKey,
-                            formatNotationSectionAsText(
-                              score.blocks,
-                              bi,
-                              activeLayout,
-                              sahityaScript,
-                            ),
-                          )
-                        }
-                        title={`Copy ${isH2 ? 'subsection' : 'section'} (${summaryText})`}
-                        className="flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
-                      >
-                        {copiedKey === copyKey ? (
-                          <>
-                            <Check size={11} className="text-[#3F6B4A] dark:text-[#7FD197]" /> Copied
-                          </>
-                        ) : (
-                          <>
-                            <ClipboardCopy size={11} /> Copy
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onInsertBlockBelow(bi)}
-                        title="Insert blank saṅgati below heading"
-                        className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
-                      >
-                        <Plus size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={bi === 0}
-                        onClick={() => onMoveBlock(bi, -1)}
-                        title="Move heading up"
-                        className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] disabled:opacity-30 cursor-pointer"
-                      >
-                        <ArrowUp size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={bi === score.blocks.length - 1}
-                        onClick={() => onMoveBlock(bi, 1)}
-                        title="Move heading down"
-                        className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] disabled:opacity-30 cursor-pointer"
-                      >
-                        <ArrowDown size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onRemoveBlock(bi)}
-                        title="Remove heading"
-                        className="p-1 rounded text-[#C9BDA0] hover:text-[#B23A3A] hover:bg-[#FDF2F2] dark:hover:bg-[#3A1E1E] cursor-pointer"
-                      >
-                        <Trash2 size={12} />
-                      </button>
                     </div>
-                  </div>
+
+                    {afterIndex < score.blocks.length && (
+                      <BlockInsertDivider
+                        compact
+                        onInsertLine={() => onInsertLineAt(afterIndex)}
+                        onInsertHeading={(lvl) => onInsertHeadingAt(afterIndex, lvl)}
+                      />
+                    )}
+                  </Fragment>
                 );
               }
 
               return (
-                <SheetSangatiRow
-                  key={bi}
-                  ref={(handle) => {
-                    if (handle) rowHandlesRef.current.set(bi, handle);
-                    else rowHandlesRef.current.delete(bi);
-                  }}
-                  block={block}
-                  index={bi}
-                  totalBlocks={score.blocks.length}
-                  pattern={getExpectedPattern(score, block.cells.length)}
-                  cyclesPerLine={score.cycles_per_line}
-                  allowedSwaras={allowedSwaras}
-                  sahityaScript={sahityaScript}
-                  isActiveBlock={activeBlockIdx === bi}
-                  pendingSyllable={pendingSyllable}
-                  onPlaceSyllable={handlePlaceSyllable}
-                  onActiveStateChange={handleActiveStateChange}
-                  onChange={(nb) => onUpdateBlock(bi, nb)}
-                  onDuplicate={() => onDuplicateBlock(bi)}
-                  onInsertBelow={() => onInsertBlockBelow(bi)}
-                  onMove={(d) => onMoveBlock(bi, d)}
-                  onRemove={() => onRemoveBlock(bi)}
-                />
+                <Fragment key={bi}>
+                  <SheetSangatiRow
+                    ref={(handle) => {
+                      if (handle) rowHandlesRef.current.set(bi, handle);
+                      else rowHandlesRef.current.delete(bi);
+                    }}
+                    block={block}
+                    index={bi}
+                    totalBlocks={score.blocks.length}
+                    pattern={getExpectedPattern(score, block.cells.length)}
+                    cyclesPerLine={score.cycles_per_line}
+                    allowedSwaras={allowedSwaras}
+                    sahityaScript={sahityaScript}
+                    isActiveBlock={activeBlockIdx === bi}
+                    pendingSyllable={pendingSyllable}
+                    onPlaceSyllable={handlePlaceSyllable}
+                    onActiveStateChange={handleActiveStateChange}
+                    onChange={(nb) => onUpdateBlock(bi, nb)}
+                    onDuplicate={() => onDuplicateBlock(bi)}
+                    onInsertBelow={() => onInsertBlockBelow(bi)}
+                    onInsertHeadingBelow={(lvl) => onInsertHeadingBelow(bi, lvl)}
+                    onMove={(d) => onMoveBlock(bi, d)}
+                    onRemove={() => onRemoveBlock(bi)}
+                  />
+                  {afterIndex < score.blocks.length && (
+                    <BlockInsertDivider
+                      compact
+                      onInsertLine={() => onInsertLineAt(afterIndex)}
+                      onInsertHeading={(lvl) => onInsertHeadingAt(afterIndex, lvl)}
+                    />
+                  )}
+                </Fragment>
               );
             })}
 

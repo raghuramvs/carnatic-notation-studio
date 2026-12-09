@@ -6,9 +6,11 @@ import {
   ArrowUp,
   ArrowDown,
   Plus,
+  Heading1,
+  Heading2,
   Trash2,
 } from 'lucide-react';
-import type { SangatiBlock, ScoreCell } from '../types/score';
+import type { HeadingLevel, SangatiBlock, ScoreCell } from '../types/score';
 import { deepClone, scaffoldCell } from '../utils/scoreMath';
 import { computeTalaLayout } from '../utils/talaLayout';
 import type { SahityaScript } from '../utils/transliteration';
@@ -27,6 +29,7 @@ interface BlockCardProps {
   onDuplicate: () => void;
   onMove: (delta: -1 | 1) => void;
   onInsertBelow: () => void;
+  onInsertHeadingBelow: (level: HeadingLevel) => void;
   onRemove: () => void;
 }
 
@@ -42,6 +45,7 @@ export function BlockCard({
   onDuplicate,
   onMove,
   onInsertBelow,
+  onInsertHeadingBelow,
   onRemove,
 }: BlockCardProps) {
   const [open, setOpen] = useState(true);
@@ -156,6 +160,22 @@ export function BlockCard({
             className="p-1 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
           >
             <Plus size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={() => onInsertHeadingBelow(1)}
+            title="Insert H1 section heading below"
+            className="p-1 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+          >
+            <Heading1 size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={() => onInsertHeadingBelow(2)}
+            title="Insert H2 subsection heading below"
+            className="p-1 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#A9762F] dark:hover:text-[#D9A24E] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+          >
+            <Heading2 size={13} />
           </button>
           <button
             type="button"

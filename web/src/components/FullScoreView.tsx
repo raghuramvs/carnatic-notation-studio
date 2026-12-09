@@ -12,7 +12,6 @@ import {
 import { isHeadingBlock, type CarnaticScore } from '../types/score';
 import type { DrivePdfFile, SavedDrivePdfResult } from '../services/googleDrive';
 import { getExpectedPattern, getPatternArray } from '../utils/scoreMath';
-import { getHeadingChildCounts } from '../utils/sectionHierarchy';
 import { computeTalaLayout } from '../utils/talaLayout';
 import { buildPdfFilename, renderSheetElementToPdfBlob } from '../utils/pdfExport';
 import { SavePdfModal } from './SavePdfModal';
@@ -344,7 +343,6 @@ export function FullScoreView({
         <section className="mt-2 flex flex-col gap-3">
           {score.blocks.map((block, bi) => {
             if (isHeadingBlock(block)) {
-              const { sangatiCount } = getHeadingChildCounts(score.blocks, bi);
               const copyKey = `score-sec-${bi}`;
               const isH2 = block.level === 2;
               return (
@@ -371,7 +369,7 @@ export function FullScoreView({
                         formatNotationSectionAsText(score.blocks, bi, activeLayout, sahityaScript),
                       )
                     }
-                    title={`Copy this ${isH2 ? 'subsection' : 'section'} (${sangatiCount} saṅgati${sangatiCount === 1 ? '' : 's'}) in the active script`}
+                    title={`Copy this ${isH2 ? 'subsection' : 'section'} in the active script`}
                     className="no-print font-sans flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-[#FBF7EC] dark:bg-[#25221D] text-[10px] font-medium text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
                   >
                     {copiedKey === copyKey ? (
@@ -381,7 +379,6 @@ export function FullScoreView({
                     ) : (
                       <>
                         <ClipboardCopy size={11} /> Copy {isH2 ? 'subsection' : 'section'}
-                        {sangatiCount > 0 ? ` (${sangatiCount})` : ''}
                       </>
                     )}
                   </button>

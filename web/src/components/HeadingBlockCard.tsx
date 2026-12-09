@@ -5,6 +5,8 @@ import {
   ClipboardCopy,
   Check,
   Plus,
+  Heading1,
+  Heading2,
   ArrowUp,
   ArrowDown,
   Trash2,
@@ -22,12 +24,11 @@ interface HeadingBlockCardProps {
   totalBlocks: number;
   sahityaScript: SahityaScript;
   collapsed: boolean;
-  sangatiCount: number;
-  subsectionCount: number;
   onToggleCollapse: () => void;
   onChange: (next: HeadingBlock) => void;
   onCopySection: () => void;
   onInsertBelow: () => void;
+  onInsertHeadingBelow: (level: HeadingLevel) => void;
   onMove: (delta: -1 | 1) => void;
   onRemove: () => void;
 }
@@ -38,24 +39,17 @@ export function HeadingBlockCard({
   totalBlocks,
   sahityaScript,
   collapsed,
-  sangatiCount,
-  subsectionCount,
   onToggleCollapse,
   onChange,
   onCopySection,
   onInsertBelow,
+  onInsertHeadingBelow,
   onMove,
   onRemove,
 }: HeadingBlockCardProps) {
   const [copied, setCopied] = useState(false);
 
   const isH2 = block.level === 2;
-  const summaryParts: string[] = [];
-  if (subsectionCount > 0) {
-    summaryParts.push(`${subsectionCount} subsection${subsectionCount === 1 ? '' : 's'}`);
-  }
-  summaryParts.push(`${sangatiCount} saṅgati${sangatiCount === 1 ? '' : 's'}`);
-  const summaryText = summaryParts.join(' · ');
 
   function handleCopy() {
     onCopySection();
@@ -82,8 +76,8 @@ export function HeadingBlockCard({
         onClick={onToggleCollapse}
         title={
           collapsed
-            ? `Expand ${isH2 ? 'subsection' : 'section'} (${summaryText})`
-            : `Collapse ${isH2 ? 'subsection' : 'section'} (${summaryText})`
+            ? `Expand ${isH2 ? 'subsection' : 'section'}`
+            : `Collapse ${isH2 ? 'subsection' : 'section'}`
         }
         className="p-0.5 rounded text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
       >
@@ -124,6 +118,7 @@ export function HeadingBlockCard({
 
       {/* Editable Heading Text (in active script) */}
       <input
+        data-heading-input={index}
         value={formatSahityaForScript(block.text, sahityaScript)}
         onChange={(e) =>
           onChange({ ...block, text: parseSahityaFromScript(e.target.value, sahityaScript) })
@@ -136,25 +131,23 @@ export function HeadingBlockCard({
         }`}
       />
 
-      {/* Collapsed / Section Summary Chip */}
-      <button
-        type="button"
-        onClick={onToggleCollapse}
-        className={`text-[10px] px-2 py-0.5 rounded-full cursor-pointer transition-colors ${
-          collapsed
-            ? 'bg-[#1F4B4C]/12 dark:bg-[#58B4B6]/20 text-[#1F4B4C] dark:text-[#66C2C4] font-medium'
-            : 'text-[#8A7A5C] dark:text-[#9E9281] hover:bg-[#EDE3CE] dark:hover:bg-[#2E2A24]'
-        }`}
-        title={collapsed ? 'Click to expand' : 'Click to collapse'}
-      >
-        {collapsed ? `${summaryText} (collapsed)` : summaryText}
-      </button>
+      {/* Collapsed indicator pill */}
+      {collapsed && (
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          className="text-[10px] px-2 py-0.5 rounded-full cursor-pointer transition-colors bg-[#1F4B4C]/12 dark:bg-[#58B4B6]/20 text-[#1F4B4C] dark:text-[#66C2C4] font-medium"
+          title="Click to expand"
+        >
+          Collapsed
+        </button>
+      )}
 
       {/* Copy Entire Section / Subsection */}
       <button
         type="button"
         onClick={handleCopy}
-        title={`Copy this ${isH2 ? 'subsection' : 'section'} (${summaryText}) as plain text in the active script`}
+        title={`Copy this ${isH2 ? 'subsection' : 'section'} as plain text in the active script`}
         className="flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[10px] font-medium text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] whitespace-nowrap cursor-pointer"
       >
         {copied ? (
@@ -172,10 +165,26 @@ export function HeadingBlockCard({
         <button
           type="button"
           onClick={onInsertBelow}
-          title="Insert blank saṅgati below this heading"
+          title="Insert blank line below this heading"
           className="p-1 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
         >
           <Plus size={13} />
+        </button>
+        <button
+          type="button"
+          onClick={() => onInsertHeadingBelow(1)}
+          title="Insert H1 heading below"
+          className="p-1 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+        >
+          <Heading1 size={13} />
+        </button>
+        <button
+          type="button"
+          onClick={() => onInsertHeadingBelow(2)}
+          title="Insert H2 subheading below"
+          className="p-1 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#A9762F] dark:hover:text-[#D9A24E] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+        >
+          <Heading2 size={13} />
         </button>
         <button
           type="button"
@@ -198,7 +207,7 @@ export function HeadingBlockCard({
         <button
           type="button"
           onClick={onRemove}
-          title="Remove heading (keeps saṅgatis underneath)"
+          title="Remove heading (keeps lines underneath)"
           className="p-1 rounded text-[#C9BDA0] dark:text-[#696054] hover:text-[#B23A3A] dark:hover:text-[#F49B9B] hover:bg-[#FDF2F2] dark:hover:bg-[#3A1E1E] cursor-pointer"
         >
           <Trash2 size={13} />

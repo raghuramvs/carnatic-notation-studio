@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Plus,
   Trash2,
@@ -32,7 +32,7 @@ import {
 import { computeTalaLayout } from './utils/talaLayout';
 import { formatNotationSectionAsText } from './utils/sectionText';
 import {
-  getHeadingChildCounts,
+  getHeadingSubtreeRange,
   getVisibleBlockIndices,
   shiftCollapsedOnInsert,
   shiftCollapsedOnMove,
@@ -70,6 +70,7 @@ import { MetadataPanel } from './components/MetadataPanel';
 import { BlockCard } from './components/BlockCard';
 import { FreeTextBlockCard } from './components/FreeTextBlockCard';
 import { HeadingBlockCard } from './components/HeadingBlockCard';
+import { BlockInsertDivider } from './components/BlockInsertDivider';
 import { FullScoreView } from './components/FullScoreView';
 import { ScoreEditView } from './components/ScoreEditView';
 import { NewScoreModal } from './components/NewScoreModal';
@@ -488,17 +489,71 @@ export default function App() {
     setCollapsedHeadings((prev) => shiftCollapsedOnMove(prev, bi, target));
   }
 
-  function insertBlockBelow(bi: number) {
-    setScore((prev) => {
-      if (!prev) return prev;
-      const blocks = deepClone(prev.blocks);
-      const pat = getPatternArray(prev);
-      const layout = computeTalaLayout(pat, prev.cycles_per_line);
-      const fresh = scaffoldBlock(layout.linePattern, { number: nextSangatiNumber(blocks, bi) });
-      blocks.splice(bi + 1, 0, fresh);
-      return { ...prev, blocks };
+  function uncollapseAncestorsCovering(
+    blocks: ScoreBlock[],
+    shiftedCollapsed: Set<number>,
+    idx: number,
+  ): Set<number> {
+    const next = new Set(shiftedCollapsed);
+    for (const hi of shiftedCollapsed) {
+      if (hi < idx) {
+        const { end } = getHeadingSubtreeRange(blocks, hi);
+        if (idx < end) {
+          next.delete(hi);
+        }
+      }
+    }
+    return next;
+  }
+
+  function focusHeadingInput(headingIdx: number) {
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLInputElement>(`[data-heading-input="${headingIdx}"]`);
+      el?.focus();
     });
-    setCollapsedHeadings((prev) => shiftCollapsedOnInsert(prev, bi + 1));
+  }
+
+  function insertLineAt(insertAt: number) {
+    if (!score) return;
+    const blocks = deepClone(score.blocks);
+    const idx = Math.max(0, Math.min(insertAt, blocks.length));
+    const pat = getPatternArray(score);
+    const layout = computeTalaLayout(pat, score.cycles_per_line);
+    const fresh = scaffoldBlock(layout.linePattern, { number: nextSangatiNumber(blocks, idx - 1) });
+    blocks.splice(idx, 0, fresh);
+    setScore({ ...score, blocks });
+    setCollapsedHeadings((prev) =>
+      uncollapseAncestorsCovering(blocks, shiftCollapsedOnInsert(prev, idx), idx),
+    );
+  }
+
+  function insertHeadingAt(insertAt: number, level: HeadingLevel) {
+    if (!score) return;
+    const blocks = deepClone(score.blocks);
+    const idx = Math.max(0, Math.min(insertAt, blocks.length));
+    blocks.splice(idx, 0, scaffoldHeading(level, ''));
+    setScore({ ...score, blocks });
+    setCollapsedHeadings((prev) =>
+      uncollapseAncestorsCovering(blocks, shiftCollapsedOnInsert(prev, idx), idx),
+    );
+    focusHeadingInput(idx);
+  }
+
+  function insertBlockBelow(bi: number) {
+    insertLineAt(bi + 1);
+  }
+
+  function insertHeadingBelow(bi: number, level: HeadingLevel) {
+    if (!score) return;
+    const targetBlock = score.blocks[bi];
+    const insertAt =
+      targetBlock &&
+      isHeadingBlock(targetBlock) &&
+      collapsedHeadings.has(bi) &&
+      level <= targetBlock.level
+        ? getHeadingSubtreeRange(score.blocks, bi).end
+        : bi + 1;
+    insertHeadingAt(insertAt, level);
   }
 
   function removeBlock(bi: number) {
@@ -524,12 +579,8 @@ export default function App() {
   }
 
   function addHeading(level: HeadingLevel) {
-    setScore((prev) => {
-      if (!prev) return prev;
-      const blocks = deepClone(prev.blocks);
-      blocks.push(scaffoldHeading(level, ''));
-      return { ...prev, blocks };
-    });
+    if (!score) return;
+    insertHeadingAt(score.blocks.length, level);
   }
 
   function toggleHeadingCollapse(headingIdx: number) {
@@ -750,6 +801,9 @@ export default function App() {
               onUpdateBlock={updateBlock}
               onDuplicateBlock={duplicateBlock}
               onInsertBlockBelow={insertBlockBelow}
+              onInsertLineAt={insertLineAt}
+              onInsertHeadingAt={insertHeadingAt}
+              onInsertHeadingBelow={insertHeadingBelow}
               onMoveBlock={moveBlock}
               onRemoveBlock={removeBlock}
               onAddNewLine={addNewLine}
@@ -845,9 +899,9 @@ export default function App() {
                 onChange={setScore}
               />
 
-              <div className="flex flex-col gap-3.5">
+              <div className="flex flex-col">
                 {collapsedHeadings.size > 0 && (
-                  <div className="flex items-center justify-end">
+                  <div className="flex items-center justify-end mb-1.5">
                     <button
                       type="button"
                       onClick={expandAllHeadings}
@@ -858,82 +912,106 @@ export default function App() {
                   </div>
                 )}
 
+                {score.blocks.length > 0 && (
+                  <BlockInsertDivider
+                    onInsertLine={() => insertLineAt(0)}
+                    onInsertHeading={(lvl) => insertHeadingAt(0, lvl)}
+                  />
+                )}
+
                 {(() => {
                   const visibleIndices = getVisibleBlockIndices(score.blocks, collapsedHeadings);
                   return score.blocks.map((block, bi) => {
                     if (!visibleIndices.has(bi)) return null;
 
+                    const afterIndex =
+                      isHeadingBlock(block) && collapsedHeadings.has(bi)
+                        ? getHeadingSubtreeRange(score.blocks, bi).end
+                        : bi + 1;
+
                     if (isHeadingBlock(block)) {
-                      const { sangatiCount, subsectionCount } = getHeadingChildCounts(
-                        score.blocks,
-                        bi,
-                      );
                       return (
-                        <HeadingBlockCard
-                          key={bi}
-                          block={block}
-                          index={bi}
-                          totalBlocks={score.blocks.length}
-                          sahityaScript={sahityaScript}
-                          collapsed={collapsedHeadings.has(bi)}
-                          sangatiCount={sangatiCount}
-                          subsectionCount={subsectionCount}
-                          onToggleCollapse={() => toggleHeadingCollapse(bi)}
-                          onChange={(nb) => updateBlock(bi, nb)}
-                          onCopySection={() => {
-                            const text = formatNotationSectionAsText(
-                              score.blocks,
-                              bi,
-                              activeLayout,
-                              sahityaScript,
-                            );
-                            if (text) navigator.clipboard?.writeText(text);
-                          }}
-                          onInsertBelow={() => insertBlockBelow(bi)}
-                          onMove={(d) => moveBlock(bi, d)}
-                          onRemove={() => removeBlock(bi)}
-                        />
+                        <Fragment key={bi}>
+                          <HeadingBlockCard
+                            block={block}
+                            index={bi}
+                            totalBlocks={score.blocks.length}
+                            sahityaScript={sahityaScript}
+                            collapsed={collapsedHeadings.has(bi)}
+                            onToggleCollapse={() => toggleHeadingCollapse(bi)}
+                            onChange={(nb) => updateBlock(bi, nb)}
+                            onCopySection={() => {
+                              const text = formatNotationSectionAsText(
+                                score.blocks,
+                                bi,
+                                activeLayout,
+                                sahityaScript,
+                              );
+                              if (text) navigator.clipboard?.writeText(text);
+                            }}
+                            onInsertBelow={() => insertBlockBelow(bi)}
+                            onInsertHeadingBelow={(lvl) => insertHeadingBelow(bi, lvl)}
+                            onMove={(d) => moveBlock(bi, d)}
+                            onRemove={() => removeBlock(bi)}
+                          />
+                          {afterIndex < score.blocks.length && (
+                            <BlockInsertDivider
+                              onInsertLine={() => insertLineAt(afterIndex)}
+                              onInsertHeading={(lvl) => insertHeadingAt(afterIndex, lvl)}
+                            />
+                          )}
+                        </Fragment>
                       );
                     }
 
-                    return viewMode === 'freetext' ? (
-                      <FreeTextBlockCard
-                        key={bi}
-                        block={block}
-                        index={bi}
-                        totalBlocks={score.blocks.length}
-                        pattern={getExpectedPattern(score, block.cells.length)}
-                        cyclesPerLine={score.cycles_per_line}
-                        allowedSwaras={allowedSwaras}
-                        sahityaHeader={score.sahitya}
-                        sahityaScript={sahityaScript}
-                        onChange={(nb) => updateBlock(bi, nb)}
-                        onDuplicate={() => duplicateBlock(bi)}
-                        onMove={(d) => moveBlock(bi, d)}
-                        onInsertBelow={() => insertBlockBelow(bi)}
-                        onRemove={() => removeBlock(bi)}
-                      />
-                    ) : (
-                      <BlockCard
-                        key={bi}
-                        block={block}
-                        index={bi}
-                        totalBlocks={score.blocks.length}
-                        pattern={getExpectedPattern(score, block.cells.length)}
-                        cyclesPerLine={score.cycles_per_line}
-                        allowedSwaras={allowedSwaras}
-                        sahityaScript={sahityaScript}
-                        onChange={(nb) => updateBlock(bi, nb)}
-                        onDuplicate={() => duplicateBlock(bi)}
-                        onMove={(d) => moveBlock(bi, d)}
-                        onInsertBelow={() => insertBlockBelow(bi)}
-                        onRemove={() => removeBlock(bi)}
-                      />
+                    return (
+                      <Fragment key={bi}>
+                        {viewMode === 'freetext' ? (
+                          <FreeTextBlockCard
+                            block={block}
+                            index={bi}
+                            totalBlocks={score.blocks.length}
+                            pattern={getExpectedPattern(score, block.cells.length)}
+                            cyclesPerLine={score.cycles_per_line}
+                            allowedSwaras={allowedSwaras}
+                            sahityaHeader={score.sahitya}
+                            sahityaScript={sahityaScript}
+                            onChange={(nb) => updateBlock(bi, nb)}
+                            onDuplicate={() => duplicateBlock(bi)}
+                            onMove={(d) => moveBlock(bi, d)}
+                            onInsertBelow={() => insertBlockBelow(bi)}
+                            onInsertHeadingBelow={(lvl) => insertHeadingBelow(bi, lvl)}
+                            onRemove={() => removeBlock(bi)}
+                          />
+                        ) : (
+                          <BlockCard
+                            block={block}
+                            index={bi}
+                            totalBlocks={score.blocks.length}
+                            pattern={getExpectedPattern(score, block.cells.length)}
+                            cyclesPerLine={score.cycles_per_line}
+                            allowedSwaras={allowedSwaras}
+                            sahityaScript={sahityaScript}
+                            onChange={(nb) => updateBlock(bi, nb)}
+                            onDuplicate={() => duplicateBlock(bi)}
+                            onMove={(d) => moveBlock(bi, d)}
+                            onInsertBelow={() => insertBlockBelow(bi)}
+                            onInsertHeadingBelow={(lvl) => insertHeadingBelow(bi, lvl)}
+                            onRemove={() => removeBlock(bi)}
+                          />
+                        )}
+                        {afterIndex < score.blocks.length && (
+                          <BlockInsertDivider
+                            onInsertLine={() => insertLineAt(afterIndex)}
+                            onInsertHeading={(lvl) => insertHeadingAt(afterIndex, lvl)}
+                          />
+                        )}
+                      </Fragment>
                     );
                   });
                 })()}
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3.5">
                   <button
                     type="button"
                     onClick={addNewLine}
