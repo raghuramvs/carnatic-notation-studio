@@ -93,6 +93,7 @@ interface SheetSangatiRowProps {
   allowedSwaras: Set<string> | null;
   sahityaScript: SahityaScript;
   isActiveBlock: boolean;
+  isSelected?: boolean;
   pendingSyllable: string | null;
   onPlaceSyllable?: (blockIndex: number, flatIndex: number) => void;
   onActiveStateChange: (state: ActiveSangatiState) => void;
@@ -153,6 +154,7 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
       allowedSwaras,
       sahityaScript,
       isActiveBlock,
+      isSelected = false,
       pendingSyllable,
       onPlaceSyllable,
       onActiveStateChange,
@@ -720,7 +722,7 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
     const hasTrailing = Boolean(block.trailing_note?.trim()) || showTrailingInput;
 
     return (
-      <div className="print-avoid-break group/sangati relative">
+      <div data-block-index={index} className="print-avoid-break group/sangati relative">
         {/* Optional Line Label */}
         {hasLabel && (
           <input
@@ -739,7 +741,7 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
           className={`flex items-start gap-2 rounded-lg px-1.5 -mx-1.5 py-0.5 transition-colors ${
             isPlacing
               ? 'bg-[#FFFDF5] dark:bg-[#29241B] ring-1 ring-[#A9762F]/50'
-              : swaraFocused || activeSylIndex !== null
+              : swaraFocused || activeSylIndex !== null || isSelected
                 ? 'bg-[#FAF5EA]/70 dark:bg-[#25221D]/70 ring-1 ring-[#1F4B4C]/25 dark:ring-[#58B4B6]/30'
                 : 'hover:bg-[#FAF5EA]/40 dark:hover:bg-[#25221D]/35'
           }`}

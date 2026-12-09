@@ -24,6 +24,7 @@ interface HeadingBlockCardProps {
   totalBlocks: number;
   sahityaScript: SahityaScript;
   collapsed: boolean;
+  isSelected?: boolean;
   onToggleCollapse: () => void;
   onChange: (next: HeadingBlock) => void;
   onCopySection: () => void;
@@ -39,6 +40,7 @@ export function HeadingBlockCard({
   totalBlocks,
   sahityaScript,
   collapsed,
+  isSelected = false,
   onToggleCollapse,
   onChange,
   onCopySection,
@@ -64,11 +66,12 @@ export function HeadingBlockCard({
 
   return (
     <div
+      data-block-index={index}
       className={`flex flex-wrap items-center gap-2 rounded-xl border border-[#E4D9C2] dark:border-[#342F29] border-l-4 shadow-xs px-3.5 py-2 transition-colors ${
         isH2
           ? 'ml-5 bg-[#FAF5EA] dark:bg-[#1B1916] border-l-[#A9762F] dark:border-l-[#D9A24E]'
           : 'bg-[#F5EFE0] dark:bg-[#221F1B] border-l-[#1F4B4C] dark:border-l-[#58B4B6]'
-      }`}
+      } ${isSelected ? 'ring-1 ring-[#1F4B4C]/45 dark:ring-[#58B4B6]/50' : ''}`}
     >
       {/* Collapse / Expand entire section (or subsection) */}
       <button

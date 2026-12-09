@@ -1,23 +1,38 @@
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, HelpCircle } from 'lucide-react';
+import type { HeadingLevel } from '../types/score';
 import { IAST_LOWER, IAST_UPPER } from '../data/presets';
 import {
   HK_REFERENCE_PAIRS,
   SAHITYA_SCRIPT_OPTIONS,
   type SahityaScript,
 } from '../utils/transliteration';
+import { StickyInsertControls } from './StickyInsertControls';
 
 interface DiacriticBarProps {
   sahityaScript: SahityaScript;
   onChangeSahityaScript: (script: SahityaScript) => void;
+  selectedBlockLabel?: string | null;
+  onAddLine?: () => void;
+  onAddHeading?: (level: HeadingLevel) => void;
+  onAddEduppuBridge?: () => void;
+  onClearSelection?: () => void;
 }
 
 /**
- * Floating sticky bar pinned right below the top toolbar so IAST diacritics
- * and the ISO 15919 <-> Extended Harvard-Kyoto sāhitya toggle stay visible
+ * Floating sticky bar pinned right below the top toolbar so IAST diacritics,
+ * the script toggle, and selection-aware block insertion controls stay visible
  * no matter how far down the score you scroll.
  */
-export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: DiacriticBarProps) {
+export function DiacriticBar({
+  sahityaScript,
+  onChangeSahityaScript,
+  selectedBlockLabel = null,
+  onAddLine,
+  onAddHeading,
+  onAddEduppuBridge,
+  onClearSelection,
+}: DiacriticBarProps) {
   const [upper, setUpper] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const lastTargetRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
@@ -63,7 +78,10 @@ export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: Diacritic
   const chars = upper ? IAST_UPPER : IAST_LOWER;
 
   return (
-    <div className="no-print sticky top-[57px] z-10 bg-[#FBF7EC]/95 dark:bg-[#1B1916]/95 backdrop-blur border-b border-[#E4D9C2] dark:border-[#342F29] shadow-xs px-4 py-1.5 flex flex-col gap-1.5">
+    <div
+      data-sticky-insert-bar="true"
+      className="no-print sticky top-[57px] z-10 bg-[#FBF7EC]/95 dark:bg-[#1B1916]/95 backdrop-blur border-b border-[#E4D9C2] dark:border-[#342F29] shadow-xs px-4 py-1.5 flex flex-col gap-1.5"
+    >
       <div className="flex flex-wrap items-center gap-2">
         {/* 4-way Invertible Sāhitya Script Toggle: ISO 15919 | HK | ಕನ್ನಡ | देवनागरी */}
         <div className="flex items-center gap-1.5 pr-2 border-r border-[#E4D9C2] dark:border-[#342F29]">
@@ -194,6 +212,18 @@ export function DiacriticBar({ sahityaScript, onChangeSahityaScript }: Diacritic
           <HelpCircle size={12} />
         </button>
       </div>
+
+      {onAddLine && onAddHeading && onAddEduppuBridge && (
+        <div className="pt-1 border-t border-[#EDE3CE]/70 dark:border-[#2E2A24]">
+          <StickyInsertControls
+            selectedLabel={selectedBlockLabel}
+            onAddLine={onAddLine}
+            onAddHeading={onAddHeading}
+            onAddEduppuBridge={onAddEduppuBridge}
+            onClearSelection={onClearSelection}
+          />
+        </div>
+      )}
 
       {showShortcuts && (
         <div className="text-[11px] text-[#5B5044] dark:text-[#C6BCAE] bg-white dark:bg-[#221F1B] border border-[#E4D9C2] dark:border-[#342F29] rounded-md px-3 py-2 flex flex-wrap gap-x-5 gap-y-1">

@@ -25,6 +25,7 @@ interface BlockCardProps {
   cyclesPerLine?: number;
   allowedSwaras: Set<string> | null;
   sahityaScript?: SahityaScript;
+  isSelected?: boolean;
   onChange: (nextBlock: SangatiBlock) => void;
   onDuplicate: () => void;
   onMove: (delta: -1 | 1) => void;
@@ -41,6 +42,7 @@ export function BlockCard({
   cyclesPerLine,
   allowedSwaras,
   sahityaScript = 'iso',
+  isSelected = false,
   onChange,
   onDuplicate,
   onMove,
@@ -106,7 +108,12 @@ export function BlockCard({
   const isBridge = block.close_bar === false;
 
   return (
-    <div className="bg-white dark:bg-[#1E1C19] border border-[#E4D9C2] dark:border-[#342F29] rounded-xl shadow-xs overflow-hidden">
+    <div
+      data-block-index={index}
+      className={`bg-white dark:bg-[#1E1C19] border border-[#E4D9C2] dark:border-[#342F29] rounded-xl shadow-xs overflow-hidden transition-shadow ${
+        isSelected ? 'ring-1 ring-[#1F4B4C]/45 dark:ring-[#58B4B6]/50' : ''
+      }`}
+    >
       <div className="flex flex-wrap items-center gap-2 px-3.5 py-2 bg-[#FBF7EC] dark:bg-[#191714] border-b border-[#E4D9C2] dark:border-[#342F29]">
         <button
           type="button"

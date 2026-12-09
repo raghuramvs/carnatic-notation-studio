@@ -24,7 +24,6 @@ import {
   AlertCircle,
   ExternalLink,
   SlidersHorizontal,
-  CornerDownRight,
   ChevronDown,
   ChevronRight,
   ArrowUp,
@@ -83,6 +82,7 @@ import {
 } from './SheetSangatiRow';
 import { SavePdfModal } from './SavePdfModal';
 import { BlockInsertDivider } from './BlockInsertDivider';
+import { StickyInsertControls } from './StickyInsertControls';
 
 interface ScoreEditViewProps {
   score: CarnaticScore;
@@ -91,6 +91,9 @@ interface ScoreEditViewProps {
   allowedSwaras: Set<string> | null;
   sahityaScript: SahityaScript;
   canSaveToDrive?: boolean;
+  selectedBlockIdx: number | null;
+  selectedBlockLabel: string | null;
+  onClearSelection: () => void;
   collapsedHeadings: ReadonlySet<number>;
   onToggleHeadingCollapse: (index: number) => void;
   onExpandAllHeadings: () => void;
@@ -123,6 +126,9 @@ export function ScoreEditView({
   allowedSwaras,
   sahityaScript,
   canSaveToDrive = false,
+  selectedBlockIdx,
+  selectedBlockLabel,
+  onClearSelection,
   collapsedHeadings,
   onToggleHeadingCollapse,
   onExpandAllHeadings,
@@ -415,7 +421,10 @@ export function ScoreEditView({
   return (
     <div className="flex flex-col flex-1 min-w-0">
       {/* Unified Google-Docs / MuseScore-style Sticky Toolbar */}
-      <div className="no-print sticky top-[57px] z-10 bg-[#FBF7EC]/95 dark:bg-[#1B1916]/95 backdrop-blur border-b border-[#E4D9C2] dark:border-[#342F29] shadow-xs px-4 py-2 flex flex-col gap-1.5">
+      <div
+        data-sticky-insert-bar="true"
+        className="no-print sticky top-[57px] z-10 bg-[#FBF7EC]/95 dark:bg-[#1B1916]/95 backdrop-blur border-b border-[#E4D9C2] dark:border-[#342F29] shadow-xs px-4 py-2 flex flex-col gap-1.5"
+      >
         <div className="flex flex-wrap items-center gap-2">
           {/* 4-Way Script Toggle */}
           <div className="flex items-center gap-1.5 pr-2 border-r border-[#E4D9C2] dark:border-[#342F29]">
@@ -702,6 +711,17 @@ export function ScoreEditView({
               )}
             </span>
           )}
+        </div>
+
+        {/* Row 2b: Selection-Aware Block Insertion Controls */}
+        <div className="pt-1 border-t border-[#EDE3CE]/70 dark:border-[#2E2A24]">
+          <StickyInsertControls
+            selectedLabel={selectedBlockLabel}
+            onAddLine={onAddNewLine}
+            onAddHeading={onAddHeading}
+            onAddEduppuBridge={onAddEduppuBridge}
+            onClearSelection={onClearSelection}
+          />
         </div>
 
         {/* Row 3: Unified Flow Sāhitya Drawer (targets active sangati or Tap-to-Place anywhere!) */}
@@ -1408,8 +1428,13 @@ export function ScoreEditView({
                 return (
                   <Fragment key={bi}>
                     <div
+                      data-block-index={bi}
                       className={`group/head flex items-center gap-1.5 rounded-md px-1 -mx-1 transition-colors hover:bg-[#FAF5EA]/50 dark:hover:bg-[#25221D]/50 ${
                         isH2 ? 'mt-2 pl-3 border-l-2 border-[#D8CBAE] dark:border-[#453E36]' : 'mt-3'
+                      } ${
+                        selectedBlockIdx === bi
+                          ? 'bg-[#FAF5EA]/70 dark:bg-[#25221D]/70 ring-1 ring-[#1F4B4C]/30 dark:ring-[#58B4B6]/35'
+                          : ''
                       }`}
                     >
                       <button
@@ -1591,6 +1616,7 @@ export function ScoreEditView({
                     allowedSwaras={allowedSwaras}
                     sahityaScript={sahityaScript}
                     isActiveBlock={activeBlockIdx === bi}
+                    isSelected={selectedBlockIdx === bi}
                     pendingSyllable={pendingSyllable}
                     onPlaceSyllable={handlePlaceSyllable}
                     onActiveStateChange={handleActiveStateChange}
@@ -1612,36 +1638,12 @@ export function ScoreEditView({
               );
             })}
 
-            <div className="no-print flex flex-wrap items-center gap-2 pt-3 mt-1">
-              <button
-                type="button"
-                onClick={onAddNewLine}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs text-[#7A6A4E] dark:text-[#A39684] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
-              >
-                <Plus size={13} /> Add saṅgati
-              </button>
-              <button
-                type="button"
-                onClick={() => onAddHeading(1)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs text-[#1F4B4C] dark:text-[#66C2C4] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] cursor-pointer"
-              >
-                <Heading1 size={13} /> Add H1 heading
-              </button>
-              <button
-                type="button"
-                onClick={() => onAddHeading(2)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs text-[#A9762F] dark:text-[#D9A24E] hover:border-[#A9762F] dark:hover:border-[#D9A24E] cursor-pointer"
-              >
-                <Heading2 size={13} /> Add H2 subheading
-              </button>
-              <button
-                type="button"
-                onClick={onAddEduppuBridge}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs text-[#7A6A4E] dark:text-[#A39684] hover:border-[#A9762F] dark:hover:border-[#D9A24E] hover:text-[#A9762F] dark:hover:text-[#D9A24E] cursor-pointer"
-              >
-                <CornerDownRight size={13} /> Add eduppu bridge
-              </button>
-            </div>
+            {score.blocks.length === 0 && (
+              <div className="no-print py-6 text-center text-xs text-[#8A7A5C] dark:text-[#9E9281] border border-dashed border-[#D8CBAE] dark:border-[#453E36] rounded-lg">
+                No lines yet — use <strong>Add line</strong> or <strong>Add H1 heading</strong> in
+                the sticky bar above.
+              </div>
+            )}
           </section>
 
           {/* Editable Editorial Notes (kept in English per FR1) */}

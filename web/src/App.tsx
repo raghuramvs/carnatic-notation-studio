@@ -3,13 +3,10 @@ import {
   Plus,
   Trash2,
   Info,
-  CornerDownRight,
   Music2,
   FolderPlus,
   Upload,
   Folder,
-  Heading1,
-  Heading2,
 } from 'lucide-react';
 import {
   isHeadingBlock,
@@ -121,6 +118,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState<ViewMode>('freetext');
   const [sahityaScript, setSahityaScript] = useState<SahityaScript>('iso');
   const [collapsedHeadings, setCollapsedHeadings] = useState<Set<number>>(() => new Set());
+  const [selectedBlockIdx, setSelectedBlockIdx] = useState<number | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -149,6 +147,61 @@ export default function App() {
     () => computeTalaLayout(patternArray, score?.cycles_per_line),
     [patternArray, score?.cycles_per_line],
   );
+
+  // Track which document element (heading or line) is currently selected so
+  // sticky-menu insert buttons insert immediately after it (or append when none is selected).
+  useEffect(() => {
+    const syncSelectionFromTarget = (target: EventTarget | null) => {
+      if (!(target instanceof Element)) return;
+      if (target.closest('[data-sticky-insert-bar]') || target.closest('header')) {
+        return;
+      }
+      const blockEl = target.closest<HTMLElement>('[data-block-index]');
+      if (blockEl) {
+        const idx = Number(blockEl.dataset.blockIndex);
+        if (!Number.isNaN(idx)) {
+          setSelectedBlockIdx(idx);
+        }
+        return;
+      }
+      // Clicking or focusing inside the editor outside any block clears selection
+      if (target.closest('main')) {
+        setSelectedBlockIdx(null);
+      }
+    };
+
+    const onFocusIn = (e: FocusEvent) => syncSelectionFromTarget(e.target);
+    const onMouseDown = (e: MouseEvent) => syncSelectionFromTarget(e.target);
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
+  }, []);
+
+  const validSelectedBlockIdx =
+    score &&
+    selectedBlockIdx !== null &&
+    selectedBlockIdx >= 0 &&
+    selectedBlockIdx < score.blocks.length
+      ? selectedBlockIdx
+      : null;
+
+  const selectedBlockLabel = useMemo(() => {
+    if (!score || validSelectedBlockIdx === null) return null;
+    const b = score.blocks[validSelectedBlockIdx];
+    if (!b) return null;
+    if (isHeadingBlock(b)) {
+      const tag = b.level === 2 ? 'H2' : 'H1';
+      const title = formatSahityaForScript(b.text, sahityaScript).trim();
+      if (!title) return `${tag} heading`;
+      const short = title.length > 22 ? `${title.slice(0, 21)}…` : title;
+      return `${tag} “${short}”`;
+    }
+    if (b.close_bar === false) return 'eduppu bridge';
+    return b.number?.trim() ? `line #${b.number.trim()}` : `line ${validSelectedBlockIdx + 1}`;
+  }, [score, validSelectedBlockIdx, sahityaScript]);
 
   // Track dirty state relative to last saved/loaded snapshot
   useEffect(() => {
@@ -374,6 +427,7 @@ export default function App() {
       lastSavedSnapshotRef.current = JSON.stringify(loaded);
       resetScore(loaded);
       setCollapsedHeadings(new Set());
+      setSelectedBlockIdx(null);
       setActiveProject(hydratedProject);
       setLocalProjectName(null);
       setSaveStatus('saved');
@@ -474,6 +528,7 @@ export default function App() {
       return { ...prev, blocks };
     });
     setCollapsedHeadings((prev) => shiftCollapsedOnInsert(prev, bi + 1));
+    setSelectedBlockIdx(bi + 1);
   }
 
   function moveBlock(bi: number, delta: -1 | 1) {
@@ -487,6 +542,11 @@ export default function App() {
       return { ...prev, blocks };
     });
     setCollapsedHeadings((prev) => shiftCollapsedOnMove(prev, bi, target));
+    setSelectedBlockIdx((prev) => {
+      if (prev === bi) return target;
+      if (prev === target) return bi;
+      return prev;
+    });
   }
 
   function uncollapseAncestorsCovering(
@@ -509,7 +569,17 @@ export default function App() {
   function focusHeadingInput(headingIdx: number) {
     requestAnimationFrame(() => {
       const el = document.querySelector<HTMLInputElement>(`[data-heading-input="${headingIdx}"]`);
-      el?.focus();
+      if (el) {
+        el.focus();
+        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    });
+  }
+
+  function scrollBlockIntoView(blockIdx: number) {
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-block-index="${blockIdx}"]`);
+      el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
   }
 
@@ -525,6 +595,8 @@ export default function App() {
     setCollapsedHeadings((prev) =>
       uncollapseAncestorsCovering(blocks, shiftCollapsedOnInsert(prev, idx), idx),
     );
+    setSelectedBlockIdx(idx);
+    scrollBlockIntoView(idx);
   }
 
   function insertHeadingAt(insertAt: number, level: HeadingLevel) {
@@ -536,7 +608,21 @@ export default function App() {
     setCollapsedHeadings((prev) =>
       uncollapseAncestorsCovering(blocks, shiftCollapsedOnInsert(prev, idx), idx),
     );
+    setSelectedBlockIdx(idx);
     focusHeadingInput(idx);
+  }
+
+  function insertEduppuBridgeAt(insertAt: number) {
+    if (!score) return;
+    const blocks = deepClone(score.blocks);
+    const idx = Math.max(0, Math.min(insertAt, blocks.length));
+    blocks.splice(idx, 0, scaffoldEduppuBridge());
+    setScore({ ...score, blocks });
+    setCollapsedHeadings((prev) =>
+      uncollapseAncestorsCovering(blocks, shiftCollapsedOnInsert(prev, idx), idx),
+    );
+    setSelectedBlockIdx(idx);
+    scrollBlockIntoView(idx);
   }
 
   function insertBlockBelow(bi: number) {
@@ -565,31 +651,43 @@ export default function App() {
       };
     });
     setCollapsedHeadings((prev) => shiftCollapsedOnRemove(prev, bi));
+    setSelectedBlockIdx((prev) => {
+      if (prev === null) return null;
+      if (prev === bi) return null;
+      if (prev > bi) return prev - 1;
+      return prev;
+    });
   }
 
   function addNewLine() {
-    setScore((prev) => {
-      if (!prev) return prev;
-      const blocks = deepClone(prev.blocks);
-      const pat = getPatternArray(prev);
-      const layout = computeTalaLayout(pat, prev.cycles_per_line);
-      blocks.push(scaffoldBlock(layout.linePattern, { number: nextSangatiNumber(blocks) }));
-      return { ...prev, blocks };
-    });
+    if (!score) return;
+    const insertAt = validSelectedBlockIdx !== null ? validSelectedBlockIdx + 1 : score.blocks.length;
+    insertLineAt(insertAt);
   }
 
   function addHeading(level: HeadingLevel) {
     if (!score) return;
-    insertHeadingAt(score.blocks.length, level);
+    if (validSelectedBlockIdx !== null) {
+      insertHeadingBelow(validSelectedBlockIdx, level);
+    } else {
+      insertHeadingAt(score.blocks.length, level);
+    }
   }
 
   function toggleHeadingCollapse(headingIdx: number) {
+    const isCurrentlyCollapsed = collapsedHeadings.has(headingIdx);
     setCollapsedHeadings((prev) => {
       const next = new Set(prev);
       if (next.has(headingIdx)) next.delete(headingIdx);
       else next.add(headingIdx);
       return next;
     });
+    if (!isCurrentlyCollapsed && score && selectedBlockIdx !== null) {
+      const { end } = getHeadingSubtreeRange(score.blocks, headingIdx);
+      if (selectedBlockIdx > headingIdx && selectedBlockIdx < end) {
+        setSelectedBlockIdx(headingIdx);
+      }
+    }
   }
 
   function expandAllHeadings() {
@@ -597,13 +695,9 @@ export default function App() {
   }
 
   function addEduppuBridge() {
-    setScore((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        blocks: [...deepClone(prev.blocks), scaffoldEduppuBridge()],
-      };
-    });
+    if (!score) return;
+    const insertAt = validSelectedBlockIdx !== null ? validSelectedBlockIdx + 1 : score.blocks.length;
+    insertEduppuBridgeAt(insertAt);
   }
 
   if (!session) {
@@ -687,6 +781,11 @@ export default function App() {
             <DiacriticBar
               sahityaScript={sahityaScript}
               onChangeSahityaScript={setSahityaScript}
+              selectedBlockLabel={selectedBlockLabel}
+              onAddLine={addNewLine}
+              onAddHeading={addHeading}
+              onAddEduppuBridge={addEduppuBridge}
+              onClearSelection={() => setSelectedBlockIdx(null)}
             />
           )}
 
@@ -793,6 +892,9 @@ export default function App() {
               allowedSwaras={allowedSwaras}
               sahityaScript={sahityaScript}
               canSaveToDrive={!session.isDevDemo}
+              selectedBlockIdx={validSelectedBlockIdx}
+              selectedBlockLabel={selectedBlockLabel}
+              onClearSelection={() => setSelectedBlockIdx(null)}
               collapsedHeadings={collapsedHeadings}
               onToggleHeadingCollapse={toggleHeadingCollapse}
               onExpandAllHeadings={expandAllHeadings}
@@ -938,6 +1040,7 @@ export default function App() {
                             totalBlocks={score.blocks.length}
                             sahityaScript={sahityaScript}
                             collapsed={collapsedHeadings.has(bi)}
+                            isSelected={validSelectedBlockIdx === bi}
                             onToggleCollapse={() => toggleHeadingCollapse(bi)}
                             onChange={(nb) => updateBlock(bi, nb)}
                             onCopySection={() => {
@@ -976,6 +1079,7 @@ export default function App() {
                             allowedSwaras={allowedSwaras}
                             sahityaHeader={score.sahitya}
                             sahityaScript={sahityaScript}
+                            isSelected={validSelectedBlockIdx === bi}
                             onChange={(nb) => updateBlock(bi, nb)}
                             onDuplicate={() => duplicateBlock(bi)}
                             onMove={(d) => moveBlock(bi, d)}
@@ -992,6 +1096,7 @@ export default function App() {
                             cyclesPerLine={score.cycles_per_line}
                             allowedSwaras={allowedSwaras}
                             sahityaScript={sahityaScript}
+                            isSelected={validSelectedBlockIdx === bi}
                             onChange={(nb) => updateBlock(bi, nb)}
                             onDuplicate={() => duplicateBlock(bi)}
                             onMove={(d) => moveBlock(bi, d)}
@@ -1011,39 +1116,12 @@ export default function App() {
                   });
                 })()}
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3.5">
-                  <button
-                    type="button"
-                    onClick={addNewLine}
-                    className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border-2 border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs font-medium text-[#7A6A4E] dark:text-[#A39684] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-white/60 dark:hover:bg-[#221F1B] transition-colors cursor-pointer"
-                  >
-                    <Plus size={15} /> Add saṅgati
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => addHeading(1)}
-                    className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border-2 border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs font-medium text-[#1F4B4C] dark:text-[#66C2C4] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:bg-white/60 dark:hover:bg-[#221F1B] transition-colors cursor-pointer"
-                  >
-                    <Heading1 size={15} /> Add H1 heading
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => addHeading(2)}
-                    className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border-2 border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs font-medium text-[#A9762F] dark:text-[#D9A24E] hover:border-[#A9762F] dark:hover:border-[#D9A24E] hover:bg-white/60 dark:hover:bg-[#221F1B] transition-colors cursor-pointer"
-                  >
-                    <Heading2 size={15} /> Add H2 subheading
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={addEduppuBridge}
-                    className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border-2 border-dashed border-[#D8CBAE] dark:border-[#453E36] text-xs font-medium text-[#7A6A4E] dark:text-[#A39684] hover:border-[#A9762F] dark:hover:border-[#D9A24E] hover:text-[#A9762F] dark:hover:text-[#D9A24E] hover:bg-white/60 dark:hover:bg-[#221F1B] transition-colors cursor-pointer"
-                  >
-                    <CornerDownRight size={14} /> Add eduppu bridge
-                  </button>
-                </div>
+                {score.blocks.length === 0 && (
+                  <div className="py-8 text-center text-xs text-[#8A7A5C] dark:text-[#9E9281] border border-dashed border-[#D8CBAE] dark:border-[#453E36] rounded-xl">
+                    No lines yet — use <strong>Add line</strong> or <strong>Add H1 heading</strong>{' '}
+                    in the sticky bar above.
+                  </div>
+                )}
               </div>
 
               {/* Editorial notes */}
