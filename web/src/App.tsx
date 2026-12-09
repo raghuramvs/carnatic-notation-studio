@@ -1039,12 +1039,10 @@ export default function App() {
                             onMove={(d) => moveBlock(bi, d)}
                             onRemove={() => removeBlock(bi)}
                           />
-                          {afterIndex < score.blocks.length && (
-                            <BlockInsertDivider
-                              onInsertLine={() => insertLineAt(afterIndex)}
-                              onInsertHeading={(lvl) => insertHeadingAt(afterIndex, lvl)}
-                            />
-                          )}
+                          <BlockInsertDivider
+                            onInsertLine={() => insertLineAt(afterIndex)}
+                            onInsertHeading={(lvl) => insertHeadingAt(afterIndex, lvl)}
+                          />
                         </Fragment>
                       );
                     }
@@ -1087,12 +1085,10 @@ export default function App() {
                             onRemove={() => removeBlock(bi)}
                           />
                         )}
-                        {afterIndex < score.blocks.length && (
-                          <BlockInsertDivider
-                            onInsertLine={() => insertLineAt(afterIndex)}
-                            onInsertHeading={(lvl) => insertHeadingAt(afterIndex, lvl)}
-                          />
-                        )}
+                        <BlockInsertDivider
+                          onInsertLine={() => insertLineAt(afterIndex)}
+                          onInsertHeading={(lvl) => insertHeadingAt(afterIndex, lvl)}
+                        />
                       </Fragment>
                     );
                   });

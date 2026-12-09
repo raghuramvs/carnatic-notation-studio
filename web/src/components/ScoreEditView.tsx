@@ -1649,13 +1649,11 @@ export function ScoreEditView({
                       </div>
                     </div>
 
-                    {afterIndex < score.blocks.length && (
-                      <BlockInsertDivider
-                        compact
-                        onInsertLine={() => onInsertLineAt(afterIndex)}
-                        onInsertHeading={(lvl) => onInsertHeadingAt(afterIndex, lvl)}
-                      />
-                    )}
+                    <BlockInsertDivider
+                      compact
+                      onInsertLine={() => onInsertLineAt(afterIndex)}
+                      onInsertHeading={(lvl) => onInsertHeadingAt(afterIndex, lvl)}
+                    />
                   </Fragment>
                 );
               }
@@ -1686,13 +1684,11 @@ export function ScoreEditView({
                     onMove={(d) => onMoveBlock(bi, d)}
                     onRemove={() => onRemoveBlock(bi)}
                   />
-                  {afterIndex < score.blocks.length && (
-                    <BlockInsertDivider
-                      compact
-                      onInsertLine={() => onInsertLineAt(afterIndex)}
-                      onInsertHeading={(lvl) => onInsertHeadingAt(afterIndex, lvl)}
-                    />
-                  )}
+                  <BlockInsertDivider
+                    compact
+                    onInsertLine={() => onInsertLineAt(afterIndex)}
+                    onInsertHeading={(lvl) => onInsertHeadingAt(afterIndex, lvl)}
+                  />
                 </Fragment>
               );
             })}
