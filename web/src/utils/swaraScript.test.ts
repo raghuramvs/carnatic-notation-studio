@@ -6,6 +6,7 @@ import {
   formatSwaraGlyph,
   parseScaleFromScript,
   parseSwaraInputStream,
+  parseSwaraKeyEvent,
 } from './swaraScript';
 
 function u(
@@ -144,5 +145,35 @@ describe('swaraScript — invertible Kannada & Devanagari swara rendering', () =
     expect(deva).toBe("स रि₂ ग₂ म₁ ध₂ स'");
     expect(parseScaleFromScript(kn, 'kn')).toBe(arohana);
     expect(parseScaleFromScript(deva, 'deva')).toBe(arohana);
+  });
+
+  it('ignores named modifier/control keys like Shift/Meta while accepting single swaras and Indic clusters', () => {
+    for (const namedKey of [
+      'Shift',
+      'Meta',
+      'Control',
+      'Alt',
+      'CapsLock',
+      'PageDown',
+      'PageUp',
+      'Insert',
+      'Dead',
+      'PrintScreen',
+      'ScrollLock',
+      'NumLock',
+      'F1',
+      'F12',
+      'Escape',
+      'Tab',
+    ]) {
+      expect(parseSwaraKeyEvent(namedKey)).toEqual([]);
+    }
+
+    expect(parseSwaraKeyEvent('s')).toEqual(['S']);
+    expect(parseSwaraKeyEvent('S')).toEqual(['S']);
+    expect(parseSwaraKeyEvent(',')).toEqual([',']);
+    expect(parseSwaraKeyEvent('ಸ')).toEqual(['S']);
+    expect(parseSwaraKeyEvent('ಸಾ')).toEqual(['S', ',']);
+    expect(parseSwaraKeyEvent('सा')).toEqual(['S', ',']);
   });
 });

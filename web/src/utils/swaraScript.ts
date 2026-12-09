@@ -244,6 +244,21 @@ export function parseSwaraInputStream(raw: string): string[] {
   return out;
 }
 
+/**
+ * Parses a single `KeyboardEvent.key` value into canonical swara tokens,
+ * ignoring multi-character ASCII named keys (`Shift`, `Meta`, `CapsLock`,
+ * `PageDown`, `Dead`, `F1`, etc.) while still accepting single-char Latin/Indic
+ * keys and multi-code-unit Indic syllable clusters (e.g. `'ಸಾ'`, `'सा'`).
+ */
+export function parseSwaraKeyEvent(key: string): string[] {
+  if (!key) return [];
+  // Any multi-character pure-ASCII key string is a DOM named key (Shift, Meta, CapsLock, F1, ...)
+  if (key.length > 1 && /^[\x00-\x7F]+$/.test(key)) {
+    return [];
+  }
+  return parseSwaraInputStream(key);
+}
+
 // =========================================================================
 // Invertible Ārōhaṇa / Avarōhaṇa scale transliteration
 //   e.g. "S R2 G2 M1 D2 S'" <-> "ಸ ರಿ₂ ಗ₂ ಮ₁ ಧ₂ ಸ'" <-> "स रि₂ ग₂ म₁ ध₂ स'"

@@ -57,6 +57,7 @@ import {
   getSwaraFontClass,
   isIndicSwaraScript,
   parseSwaraInputStream,
+  parseSwaraKeyEvent,
 } from '../utils/swaraScript';
 
 export interface ActiveSangatiState {
@@ -605,7 +606,7 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
           break;
       }
 
-      if (e.key.length >= 1 && !e.key.startsWith('F') && parseSwaraInputStream(e.key).length > 0) {
+      if (parseSwaraKeyEvent(e.key).length > 0) {
         e.preventDefault();
         insertTextAtCaret(e.key);
       } else if (e.key.length === 1) {
