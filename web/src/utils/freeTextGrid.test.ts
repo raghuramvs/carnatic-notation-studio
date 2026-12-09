@@ -233,5 +233,23 @@ describe('freeTextGrid — snap to grid & conformance', () => {
     // Empty string clears subscripts across range
     const cleared = setSubscriptInRange(switched, 0, 4, '');
     expect(cleared.every((u) => u.sub === undefined)).toBe(true);
+
+    // flattenBlockForFreeText + snapUnitsToGrid round-trips subscripts faithfully
+    const block: SangatiBlock = {
+      number: '1',
+      cells: [
+        [
+          { n: 'P', u: 0, oct: '', syl: 'pa' },
+          { n: 'D', u: 0, oct: '', syl: 'da', sub: '1' },
+          { n: 'N', u: 1, oct: '.', syl: 'ni', sub: '3' },
+          { n: ',', u: 1, oct: '', syl: '', sub: '2' },
+        ],
+      ],
+    };
+    const flattened = flattenBlockForFreeText(block, [3]);
+    expect(flattened.map((u) => u.sub)).toEqual([undefined, '1', '3', undefined]);
+    const snappedCells = snapUnitsToGrid(flattened, [3]).toScoreCells();
+    expect(snappedCells[0][1].sub).toBe('1');
+    expect(snappedCells[0][2].sub).toBe('3');
   });
 });

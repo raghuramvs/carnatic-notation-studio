@@ -118,6 +118,9 @@ export function flattenBlockForFreeText(
         oct: cleaned === ',' ? '' : u.oct,
         syl: u.syl,
       };
+      if (u.sub && cleaned !== ',') {
+        flatUnit.sub = u.sub;
+      }
       if (u.brk && u.u > 0) {
         flatUnit.brk = true;
       }
