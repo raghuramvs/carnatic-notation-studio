@@ -1,8 +1,9 @@
-import { Heading1, Heading2, Plus } from 'lucide-react';
+import { AlignLeft, Heading1, Heading2, Plus } from 'lucide-react';
 import type { HeadingLevel } from '../types/score';
 
 interface BlockInsertDividerProps {
   onInsertLine: () => void;
+  onInsertText: () => void;
   onInsertHeading: (level: HeadingLevel) => void;
   compact?: boolean;
 }
@@ -10,10 +11,11 @@ interface BlockInsertDividerProps {
 /**
  * Unobtrusive hover/focus insertion rail placed above the first block and
  * between consecutive blocks so users can drop an H1 heading, H2 subheading,
- * or blank notation line anywhere in the document.
+ * blank notation line, or text-only lyric line anywhere in the document.
  */
 export function BlockInsertDivider({
   onInsertLine,
+  onInsertText,
   onInsertHeading,
   compact = false,
 }: BlockInsertDividerProps) {
@@ -28,10 +30,18 @@ export function BlockInsertDivider({
         <button
           type="button"
           onClick={onInsertLine}
-          title="Insert blank line here"
+          title="Insert blank notation line here"
           className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium text-[#5B5044] dark:text-[#C6BCAE] hover:bg-[#EDE3CE] dark:hover:bg-[#2E2A24] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
         >
           <Plus size={10} /> Line
+        </button>
+        <button
+          type="button"
+          onClick={onInsertText}
+          title="Insert lyric / text-only line here (no swaras)"
+          className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-medium text-[#5B5044] dark:text-[#C6BCAE] hover:bg-[#EDE3CE] dark:hover:bg-[#2E2A24] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] cursor-pointer"
+        >
+          <AlignLeft size={10} /> Text
         </button>
         <span className="text-[#D8CBAE] dark:text-[#453E36] text-[10px] select-none">·</span>
         <button

@@ -37,6 +37,13 @@ export interface HeadingBlock {
   text: string;
 }
 
+export interface TextBlock {
+  /** Discriminator for lyric-only / prose lines with no musical notation (e.g. recycled-melody verses under "as Anupallavi") */
+  kind: 'text';
+  /** Lyric / text content stored canonically in ISO 15919 */
+  text: string;
+}
+
 export interface SangatiBlock {
   /** Optional discriminator (omitted by default for clean score.json output) */
   kind?: 'sangati';
@@ -59,14 +66,18 @@ export interface SangatiBlock {
   cells: ScoreCell[];
 }
 
-export type ScoreBlock = HeadingBlock | SangatiBlock;
+export type ScoreBlock = HeadingBlock | TextBlock | SangatiBlock;
 
 export function isHeadingBlock(block: ScoreBlock | undefined | null): block is HeadingBlock {
   return Boolean(block && block.kind === 'heading');
 }
 
+export function isTextBlock(block: ScoreBlock | undefined | null): block is TextBlock {
+  return Boolean(block && block.kind === 'text');
+}
+
 export function isSangatiBlock(block: ScoreBlock | undefined | null): block is SangatiBlock {
-  return Boolean(block && block.kind !== 'heading');
+  return Boolean(block && block.kind !== 'heading' && block.kind !== 'text');
 }
 
 export interface SahityaSection {

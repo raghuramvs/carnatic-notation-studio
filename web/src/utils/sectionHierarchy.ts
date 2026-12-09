@@ -31,7 +31,7 @@ export function getHeadingSubtreeRange(
     const cur = blocks[end];
     if (isHeadingBlock(cur)) {
       if (cur.level <= level) break;
-    } else if (cur.section && cur.section.trim().length > 0) {
+    } else if (isSangatiBlock(cur) && cur.section && cur.section.trim().length > 0) {
       // Legacy inline H1 section boundary
       break;
     }

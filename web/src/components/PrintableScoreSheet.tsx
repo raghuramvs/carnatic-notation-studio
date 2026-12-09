@@ -1,4 +1,4 @@
-import { isHeadingBlock, type CarnaticScore } from '../types/score';
+import { isHeadingBlock, isTextBlock, type CarnaticScore } from '../types/score';
 import { getExpectedPattern } from '../utils/scoreMath';
 import {
   formatSahityaForScript,
@@ -157,6 +157,20 @@ export function PrintableScoreSheet({ score, sahityaScript }: PrintableScoreShee
                     {formatSahityaForScript(block.text, sahityaScript)}
                   </h3>
                 )}
+              </div>
+            );
+          }
+
+          if (isTextBlock(block)) {
+            if (!block.text.trim()) return null;
+            return (
+              <div
+                key={bi}
+                className={`print-avoid-break pl-9 text-[13px] leading-relaxed text-black ${getSahityaFontClass(
+                  sahityaScript,
+                )}`}
+              >
+                {formatSahityaForScript(block.text, sahityaScript)}
               </div>
             );
           }

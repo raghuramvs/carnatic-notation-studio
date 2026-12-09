@@ -30,6 +30,7 @@ import {
   ArrowDown,
   Heading1,
   Heading2,
+  AlignLeft,
   Eye,
   PenLine,
   X,
@@ -38,6 +39,7 @@ import type { ScoreSubMode } from './Toolbar';
 import {
   isHeadingBlock,
   isSangatiBlock,
+  isTextBlock,
   SUBSCRIPT_OPTIONS,
   type CarnaticScore,
   type HeadingLevel,
@@ -108,11 +110,13 @@ interface ScoreEditViewProps {
   onDuplicateBlock: (index: number) => void;
   onInsertBlockBelow: (index: number) => void;
   onInsertLineAt: (index: number) => void;
+  onInsertTextAt: (index: number) => void;
   onInsertHeadingAt: (index: number, level: HeadingLevel) => void;
   onInsertHeadingBelow: (index: number, level: HeadingLevel) => void;
   onMoveBlock: (index: number, delta: -1 | 1) => void;
   onRemoveBlock: (index: number) => void;
   onAddNewLine: () => void;
+  onAddTextLine: () => void;
   onAddHeading: (level: HeadingLevel) => void;
   onDownloadLatex: () => void;
   onListProjectPdfs?: () => Promise<{ files: DrivePdfFile[]; folderPath: string }>;
@@ -143,11 +147,13 @@ export function ScoreEditView({
   onDuplicateBlock,
   onInsertBlockBelow,
   onInsertLineAt,
+  onInsertTextAt,
   onInsertHeadingAt,
   onInsertHeadingBelow,
   onMoveBlock,
   onRemoveBlock,
   onAddNewLine,
+  onAddTextLine,
   onAddHeading,
   onDownloadLatex,
   onListProjectPdfs,
@@ -778,6 +784,7 @@ export function ScoreEditView({
           <StickyInsertControls
             selectedLabel={selectedBlockLabel}
             onAddLine={onAddNewLine}
+            onAddTextLine={onAddTextLine}
             onAddHeading={onAddHeading}
             onClearSelection={onClearSelection}
           />
@@ -1467,6 +1474,7 @@ export function ScoreEditView({
               <BlockInsertDivider
                 compact
                 onInsertLine={() => onInsertLineAt(0)}
+                onInsertText={() => onInsertTextAt(0)}
                 onInsertHeading={(lvl) => onInsertHeadingAt(0, lvl)}
               />
             )}
@@ -1652,6 +1660,126 @@ export function ScoreEditView({
                     <BlockInsertDivider
                       compact
                       onInsertLine={() => onInsertLineAt(afterIndex)}
+                      onInsertText={() => onInsertTextAt(afterIndex)}
+                      onInsertHeading={(lvl) => onInsertHeadingAt(afterIndex, lvl)}
+                    />
+                  </Fragment>
+                );
+              }
+
+              if (isTextBlock(block)) {
+                return (
+                  <Fragment key={bi}>
+                    <div
+                      data-block-index={bi}
+                      className={`print-avoid-break group/textline relative flex items-center gap-2 rounded-md pl-9 pr-2 py-0.5 -mx-1 transition-colors ${
+                        !block.text.trim() ? 'no-print' : ''
+                      } ${
+                        selectedBlockIdx === bi
+                          ? 'bg-[#FAF5EA]/70 dark:bg-[#25221D]/70 ring-1 ring-[#1F4B4C]/30 dark:ring-[#58B4B6]/35'
+                          : 'hover:bg-[#FAF5EA]/50 dark:hover:bg-[#25221D]/45'
+                      }`}
+                    >
+                      <input
+                        data-text-input={bi}
+                        value={formatSahityaForScript(block.text, sahityaScript)}
+                        onChange={(e) =>
+                          onUpdateBlock(bi, {
+                            ...block,
+                            text: parseSahityaFromScript(e.target.value, sahityaScript),
+                          })
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            onInsertTextAt(bi + 1);
+                          } else if (e.key === 'Backspace' && block.text === '') {
+                            e.preventDefault();
+                            onRemoveBlock(bi);
+                            if (bi > 0 && isTextBlock(score.blocks[bi - 1])) {
+                              requestAnimationFrame(() => {
+                                document
+                                  .querySelector<HTMLInputElement>(
+                                    `[data-text-input="${bi - 1}"]`,
+                                  )
+                                  ?.focus();
+                              });
+                            }
+                          }
+                        }}
+                        placeholder="Type lyric / text-only line (Enter for next line)…"
+                        className={`flex-1 min-w-0 text-[13px] leading-relaxed text-[#2A2420] dark:text-[#EFEAE0] bg-transparent border-b border-transparent hover:border-[#D8CBAE] dark:hover:border-[#453E36] focus:border-[#A9762F] dark:focus:border-[#D9A24E] outline-none placeholder:text-xs placeholder:text-[#C9BDA0] dark:placeholder:text-[#696054] ${getSahityaFontClass(
+                          sahityaScript,
+                        )}`}
+                      />
+
+                      {/* Floating Hover Action Rail */}
+                      <div className="no-print absolute -top-3 right-1 z-20 flex items-center gap-0.5 rounded-md border border-[#E4D9C2] dark:border-[#3A342C] bg-[#FAF5EA]/95 dark:bg-[#1E1C19]/95 backdrop-blur-xs shadow-xs px-1 py-0.5 opacity-0 pointer-events-none group-hover/textline:opacity-100 group-hover/textline:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity">
+                        <button
+                          type="button"
+                          onClick={() => onInsertTextAt(bi + 1)}
+                          title="Insert text-only line below (Enter)"
+                          className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+                        >
+                          <AlignLeft size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onInsertBlockBelow(bi)}
+                          title="Insert blank notation line below"
+                          className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+                        >
+                          <Plus size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onInsertHeadingBelow(bi, 1)}
+                          title="Insert H1 section heading below"
+                          className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+                        >
+                          <Heading1 size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onInsertHeadingBelow(bi, 2)}
+                          title="Insert H2 subsection heading below"
+                          className="p-1 rounded text-[#8A7A5C] hover:text-[#A9762F] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+                        >
+                          <Heading2 size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={bi === 0}
+                          onClick={() => onMoveBlock(bi, -1)}
+                          title="Move up"
+                          className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowUp size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={bi === score.blocks.length - 1}
+                          onClick={() => onMoveBlock(bi, 1)}
+                          title="Move down"
+                          className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowDown size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveBlock(bi)}
+                          title="Remove text line"
+                          className="p-1 rounded text-[#C9BDA0] hover:text-[#B23A3A] hover:bg-[#FDF2F2] dark:hover:bg-[#3A1E1E] cursor-pointer"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <BlockInsertDivider
+                      compact
+                      onInsertLine={() => onInsertLineAt(afterIndex)}
+                      onInsertText={() => onInsertTextAt(afterIndex)}
                       onInsertHeading={(lvl) => onInsertHeadingAt(afterIndex, lvl)}
                     />
                   </Fragment>
@@ -1687,6 +1815,7 @@ export function ScoreEditView({
                   <BlockInsertDivider
                     compact
                     onInsertLine={() => onInsertLineAt(afterIndex)}
+                    onInsertText={() => onInsertTextAt(afterIndex)}
                     onInsertHeading={(lvl) => onInsertHeadingAt(afterIndex, lvl)}
                   />
                 </Fragment>

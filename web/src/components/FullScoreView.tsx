@@ -11,7 +11,7 @@ import {
   Eye,
   PenLine,
 } from 'lucide-react';
-import { isHeadingBlock, type CarnaticScore } from '../types/score';
+import { isHeadingBlock, isTextBlock, type CarnaticScore } from '../types/score';
 import type { ScoreSubMode } from './Toolbar';
 import type { DrivePdfFile, SavedDrivePdfResult } from '../services/googleDrive';
 import { getExpectedPattern, getPatternArray } from '../utils/scoreMath';
@@ -420,6 +420,20 @@ export function FullScoreView({
                       </>
                     )}
                   </button>
+                </div>
+              );
+            }
+
+            if (isTextBlock(block)) {
+              if (!block.text.trim()) return null;
+              return (
+                <div
+                  key={bi}
+                  className={`print-avoid-break pl-9 text-[13px] leading-relaxed text-[#2A2420] dark:text-[#EFEAE0] ${getSahityaFontClass(
+                    sahityaScript,
+                  )}`}
+                >
+                  {formatSahityaForScript(block.text, sahityaScript)}
                 </div>
               );
             }

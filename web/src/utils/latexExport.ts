@@ -1,6 +1,7 @@
 import {
   DUR,
   isHeadingBlock,
+  isTextBlock,
   type CarnaticScore,
   type ScoreCell,
   type ScoreUnit,
@@ -102,6 +103,9 @@ const LATEX_TEMPLATE = `% ======================================================
   \\ifvmode\\else\\newline\\fi\\par\\vspace{9pt}{\\bfseries\\normalsize #1\\par}\\vspace{3pt}}
 
 \\newcommand{\\linelabel}[1]{{\\small\\itshape #1}\\\\[3pt]}
+
+\\newcommand{\\textline}[1]{%
+  \\noindent\\hspace{0.5cm}{\\footnotesize #1}\\\\[4pt]}
 
 \\newcommand{\\sangati}[3]{%
   \\noindent\\begin{adjustbox}{max width=\\linewidth}
@@ -251,6 +255,12 @@ export function renderScoreToLatex(score: CarnaticScore): string {
             ? `\\subsecthead{${toLatexAccents(b.text)}}`
             : `\\secthead{${toLatexAccents(b.text)}}`,
         );
+      }
+      continue;
+    }
+    if (isTextBlock(b)) {
+      if (b.text.trim()) {
+        bodyLines.push(`\\textline{${toLatexAccents(b.text.trim())}}`);
       }
       continue;
     }

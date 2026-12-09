@@ -1,5 +1,6 @@
 import {
   isHeadingBlock,
+  isTextBlock,
   type SahityaSection,
   type ScoreBlock,
   type ScoreCell,
@@ -131,6 +132,11 @@ export function formatNotationSectionAsText(
       if (idx > 0) outLines.push('');
       const headingText = formatSahityaForScript(block.text, script);
       outLines.push(block.level === 2 ? `  ${headingText}` : headingText);
+      return;
+    }
+    if (isTextBlock(block)) {
+      const textLine = formatSahityaForScript(block.text.trim(), script);
+      if (textLine) outLines.push(textLine);
       return;
     }
     if (idx === 0 && block.section) {

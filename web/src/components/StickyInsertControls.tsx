@@ -1,9 +1,10 @@
-import { Heading1, Heading2, Plus, X } from 'lucide-react';
+import { AlignLeft, Heading1, Heading2, Plus, X } from 'lucide-react';
 import type { HeadingLevel } from '../types/score';
 
 interface StickyInsertControlsProps {
   selectedLabel: string | null;
   onAddLine: () => void;
+  onAddTextLine: () => void;
   onAddHeading: (level: HeadingLevel) => void;
   onClearSelection?: () => void;
 }
@@ -17,6 +18,7 @@ interface StickyInsertControlsProps {
 export function StickyInsertControls({
   selectedLabel,
   onAddLine,
+  onAddTextLine,
   onAddHeading,
   onClearSelection,
 }: StickyInsertControlsProps) {
@@ -28,10 +30,20 @@ export function StickyInsertControls({
         type="button"
         onMouseDown={(e) => e.preventDefault()}
         onClick={onAddLine}
-        title={`Add blank line ${where}`}
+        title={`Add blank notation line ${where}`}
         className="flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[11px] font-medium text-[#2A2420] dark:text-[#EFEAE0] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] transition-colors cursor-pointer"
       >
         <Plus size={12} /> Add line
+      </button>
+
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onAddTextLine}
+        title={`Add lyric / text-only line (no swaras) ${where}`}
+        className="flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[11px] font-medium text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] transition-colors cursor-pointer"
+      >
+        <AlignLeft size={12} /> Add text
       </button>
 
       <button

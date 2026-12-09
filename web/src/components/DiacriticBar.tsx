@@ -14,6 +14,7 @@ interface DiacriticBarProps {
   onChangeSahityaScript: (script: SahityaScript) => void;
   selectedBlockLabel?: string | null;
   onAddLine?: () => void;
+  onAddTextLine?: () => void;
   onAddHeading?: (level: HeadingLevel) => void;
   onClearSelection?: () => void;
 }
@@ -28,6 +29,7 @@ export function DiacriticBar({
   onChangeSahityaScript,
   selectedBlockLabel = null,
   onAddLine,
+  onAddTextLine,
   onAddHeading,
   onClearSelection,
 }: DiacriticBarProps) {
@@ -211,11 +213,12 @@ export function DiacriticBar({
         </button>
       </div>
 
-      {onAddLine && onAddHeading && (
+      {onAddLine && onAddTextLine && onAddHeading && (
         <div className="pt-1 border-t border-[#EDE3CE]/70 dark:border-[#2E2A24]">
           <StickyInsertControls
             selectedLabel={selectedBlockLabel}
             onAddLine={onAddLine}
+            onAddTextLine={onAddTextLine}
             onAddHeading={onAddHeading}
             onClearSelection={onClearSelection}
           />

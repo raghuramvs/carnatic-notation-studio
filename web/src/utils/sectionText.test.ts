@@ -116,4 +116,18 @@ describe('composer field support', () => {
     expect(devaText).toContain('ध₁');
     expect(devaText).toContain('नी₃.');
   });
+
+  it('copies lyric-only TextBlock lines inside sections across ISO, HK, Kannada, and Devanagari', () => {
+    const blocks: ScoreBlock[] = [
+      { kind: 'heading', level: 2, text: 'as Anupallavi' },
+      { kind: 'text', text: 'sadāśiva' },
+      { kind: 'text', text: 'dayānidhē' },
+    ];
+    const layout = computeTalaLayout([4, 2, 2], null);
+
+    expect(formatNotationSectionAsText(blocks, 0, layout, 'iso')).toContain('sadāśiva\ndayānidhē');
+    expect(formatNotationSectionAsText(blocks, 0, layout, 'hk')).toContain('sadAziva\ndayAnidhE');
+    expect(formatNotationSectionAsText(blocks, 0, layout, 'kn')).toContain('ಸದಾಶಿವ\nದಯಾನಿಧೇ');
+    expect(formatNotationSectionAsText(blocks, 0, layout, 'deva')).toContain('सदाशिव\nदयानिधे');
+  });
 });

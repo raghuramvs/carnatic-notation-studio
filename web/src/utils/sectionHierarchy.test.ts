@@ -76,4 +76,19 @@ describe('sectionHierarchy — H1/H2 document hierarchy & collapsing', () => {
     expect(second.migrated).toBe(false);
     expect(second.blocks).toEqual(blocks);
   });
+
+  it('collapses lyric-only TextBlocks nested under H1 and H2 headings', () => {
+    const doc: ScoreBlock[] = [
+      h(1, 'Caraṇa'),
+      h(2, 'as Anupallavi'),
+      { kind: 'text', text: 'line one of recycled verse' },
+      { kind: 'text', text: 'line two of recycled verse' },
+      h(1, 'Muktāyi'),
+      s('1'),
+    ];
+    expect(getHeadingSubtreeRange(doc, 1)).toEqual({ start: 1, end: 4 });
+    expect(getHeadingSubtreeRange(doc, 0)).toEqual({ start: 0, end: 4 });
+    expect([...getVisibleBlockIndices(doc, new Set([1]))]).toEqual([0, 1, 4, 5]);
+    expect([...getVisibleBlockIndices(doc, new Set([0]))]).toEqual([0, 4, 5]);
+  });
 });

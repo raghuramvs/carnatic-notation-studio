@@ -11,6 +11,7 @@ import {
 import {
   isHeadingBlock,
   isSangatiBlock,
+  isTextBlock,
   type CarnaticScore,
   type HeadingLevel,
   type ScoreBlock,
@@ -23,6 +24,7 @@ import {
   parseAllowedSwaras,
   scaffoldBlock,
   scaffoldHeading,
+  scaffoldTextBlock,
   slugifyFilename,
 } from './utils/scoreMath';
 import { computeTalaLayout } from './utils/talaLayout';
@@ -66,6 +68,7 @@ import { MetadataPanel } from './components/MetadataPanel';
 import { BlockCard } from './components/BlockCard';
 import { FreeTextBlockCard } from './components/FreeTextBlockCard';
 import { HeadingBlockCard } from './components/HeadingBlockCard';
+import { TextBlockCard } from './components/TextBlockCard';
 import { BlockInsertDivider } from './components/BlockInsertDivider';
 import { FullScoreView } from './components/FullScoreView';
 import { ScoreEditView } from './components/ScoreEditView';
@@ -91,6 +94,7 @@ function nextSangatiNumber(blocks: ScoreBlock[], afterIndex?: number): string {
       // Starting fresh right after a section heading -> restart numbering at 1
       return '1';
     }
+    if (isTextBlock(b)) continue;
     const num = b.number;
     if (num && /^\d+$/.test(num.trim())) {
       return String(Number(num.trim()) + 1);
@@ -198,6 +202,12 @@ export default function App() {
       if (!title) return `${tag} heading`;
       const short = title.length > 22 ? `${title.slice(0, 21)}…` : title;
       return `${tag} “${short}”`;
+    }
+    if (isTextBlock(b)) {
+      const snippet = formatSahityaForScript(b.text, sahityaScript).trim();
+      if (!snippet) return 'text line';
+      const short = snippet.length > 22 ? `${snippet.slice(0, 21)}…` : snippet;
+      return `text “${short}”`;
     }
     return b.number?.trim() ? `line #${b.number.trim()}` : `line ${validSelectedBlockIdx + 1}`;
   }, [score, validSelectedBlockIdx, sahityaScript]);
@@ -522,6 +532,10 @@ export default function App() {
       const blocks = deepClone(prev.blocks);
       const source = blocks[bi];
       if (isHeadingBlock(source)) return prev;
+      if (isTextBlock(source)) {
+        blocks.splice(bi + 1, 0, deepClone(source));
+        return { ...prev, blocks };
+      }
       const copy = deepClone(source);
       delete copy.section;
       copy.number = nextSangatiNumber(blocks, bi);
@@ -577,6 +591,16 @@ export default function App() {
     });
   }
 
+  function focusTextInput(textIdx: number) {
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLInputElement>(`[data-text-input="${textIdx}"]`);
+      if (el) {
+        el.focus();
+        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    });
+  }
+
   function scrollBlockIntoView(blockIdx: number) {
     requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`[data-block-index="${blockIdx}"]`);
@@ -611,6 +635,19 @@ export default function App() {
     );
     setSelectedBlockIdx(idx);
     focusHeadingInput(idx);
+  }
+
+  function insertTextAt(insertAt: number) {
+    if (!score) return;
+    const blocks = deepClone(score.blocks);
+    const idx = Math.max(0, Math.min(insertAt, blocks.length));
+    blocks.splice(idx, 0, scaffoldTextBlock(''));
+    setScore({ ...score, blocks });
+    setCollapsedHeadings((prev) =>
+      uncollapseAncestorsCovering(blocks, shiftCollapsedOnInsert(prev, idx), idx),
+    );
+    setSelectedBlockIdx(idx);
+    focusTextInput(idx);
   }
 
   function insertBlockBelow(bi: number) {
@@ -651,6 +688,12 @@ export default function App() {
     if (!score) return;
     const insertAt = validSelectedBlockIdx !== null ? validSelectedBlockIdx + 1 : score.blocks.length;
     insertLineAt(insertAt);
+  }
+
+  function addTextLine() {
+    if (!score) return;
+    const insertAt = validSelectedBlockIdx !== null ? validSelectedBlockIdx + 1 : score.blocks.length;
+    insertTextAt(insertAt);
   }
 
   function addHeading(level: HeadingLevel) {
@@ -765,6 +808,7 @@ export default function App() {
               onChangeSahityaScript={setSahityaScript}
               selectedBlockLabel={selectedBlockLabel}
               onAddLine={addNewLine}
+              onAddTextLine={addTextLine}
               onAddHeading={addHeading}
               onClearSelection={() => setSelectedBlockIdx(null)}
             />
@@ -886,11 +930,13 @@ export default function App() {
               onDuplicateBlock={duplicateBlock}
               onInsertBlockBelow={insertBlockBelow}
               onInsertLineAt={insertLineAt}
+              onInsertTextAt={insertTextAt}
               onInsertHeadingAt={insertHeadingAt}
               onInsertHeadingBelow={insertHeadingBelow}
               onMoveBlock={moveBlock}
               onRemoveBlock={removeBlock}
               onAddNewLine={addNewLine}
+              onAddTextLine={addTextLine}
               onAddHeading={addHeading}
               onDownloadLatex={() =>
                 downloadText(
@@ -999,6 +1045,7 @@ export default function App() {
                 {score.blocks.length > 0 && (
                   <BlockInsertDivider
                     onInsertLine={() => insertLineAt(0)}
+                    onInsertText={() => insertTextAt(0)}
                     onInsertHeading={(lvl) => insertHeadingAt(0, lvl)}
                   />
                 )}
@@ -1041,6 +1088,38 @@ export default function App() {
                           />
                           <BlockInsertDivider
                             onInsertLine={() => insertLineAt(afterIndex)}
+                            onInsertText={() => insertTextAt(afterIndex)}
+                            onInsertHeading={(lvl) => insertHeadingAt(afterIndex, lvl)}
+                          />
+                        </Fragment>
+                      );
+                    }
+
+                    if (isTextBlock(block)) {
+                      return (
+                        <Fragment key={bi}>
+                          <TextBlockCard
+                            block={block}
+                            index={bi}
+                            totalBlocks={score.blocks.length}
+                            sahityaScript={sahityaScript}
+                            isSelected={validSelectedBlockIdx === bi}
+                            onChange={(nb) => updateBlock(bi, nb)}
+                            onInsertLineBelow={() => insertBlockBelow(bi)}
+                            onInsertTextBelow={() => insertTextAt(bi + 1)}
+                            onInsertHeadingBelow={(lvl) => insertHeadingBelow(bi, lvl)}
+                            onMove={(d) => moveBlock(bi, d)}
+                            onRemove={() => removeBlock(bi)}
+                            onBackspaceEmpty={() => {
+                              removeBlock(bi);
+                              if (bi > 0 && isTextBlock(score.blocks[bi - 1])) {
+                                focusTextInput(bi - 1);
+                              }
+                            }}
+                          />
+                          <BlockInsertDivider
+                            onInsertLine={() => insertLineAt(afterIndex)}
+                            onInsertText={() => insertTextAt(afterIndex)}
                             onInsertHeading={(lvl) => insertHeadingAt(afterIndex, lvl)}
                           />
                         </Fragment>
@@ -1087,6 +1166,7 @@ export default function App() {
                         )}
                         <BlockInsertDivider
                           onInsertLine={() => insertLineAt(afterIndex)}
+                          onInsertText={() => insertTextAt(afterIndex)}
                           onInsertHeading={(lvl) => insertHeadingAt(afterIndex, lvl)}
                         />
                       </Fragment>

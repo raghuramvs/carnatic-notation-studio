@@ -274,6 +274,38 @@ describe('latexExport parity with render_notation.py', () => {
     expect(tex).toContain('\\sw{1.0000}{D\\textsubscript{2}}');
     expect(tex).toContain('\\sw{1.0000}{\\mandra{N}\\textsubscript{3}}');
   });
+
+  it('round-trips lyric-only TextBlock lines, skips them in audit, and emits \\textline in LaTeX', () => {
+    const score = createNewScore({
+      title: 'Recycled Verse Test',
+      raga: 'Kāmbhōji',
+      tala: 'Ādi',
+      arohana: "S R2 G3 M1 P D2 S'",
+      avarohana: "S' N2 D2 P M1 G3 R2 S",
+      cell_aksharas: [4, 2, 2],
+    });
+    score.blocks = [
+      { kind: 'heading', level: 1, text: 'Caraṇa' },
+      { kind: 'heading', level: 2, text: 'as Anupallavi' },
+      { kind: 'text', text: 'śrī raghuvara suguṇālaya' },
+      { kind: 'text', text: 'sarvādhāra dayānidhē' },
+    ];
+
+    const parsed = parseScoreJson(JSON.stringify(score));
+    expect(parsed.blocks[2]).toEqual({ kind: 'text', text: 'śrī raghuvara suguṇālaya' });
+    expect(auditScore(parsed)).toEqual({
+      totalCells: 0,
+      checkedCells: 0,
+      badCells: 0,
+      outOfRagaNotes: 0,
+      unresolvedMarks: 0,
+    });
+
+    const tex = renderScoreToLatex(parsed);
+    expect(tex).toContain('\\subsecthead{as Anupallavi}');
+    expect(tex).toContain("\\textline{\\'sr\\={\\i} raghuvara sugu\\d{n}\\=alaya}");
+    expect(tex).toContain('\\textline{sarv\\=adh\\=ara day\\=anidh\\=e}');
+  });
 });
 
 describe('allowlist verification', () => {

@@ -2,6 +2,7 @@ import {
   DUR,
   isHeadingBlock,
   isSangatiBlock,
+  isTextBlock,
   REST_TOKEN,
   VALID_SWARAS,
   type CarnaticScore,
@@ -11,6 +12,7 @@ import {
   type ScoreBlock,
   type ScoreCell,
   type ScoreUnit,
+  type TextBlock,
   type UnderlineLevel,
 } from '../types/score';
 import { computeTalaLayout } from './talaLayout';
@@ -88,6 +90,10 @@ export function scaffoldCell(aksharas: number, fillChar = ','): ScoreCell {
 
 export function scaffoldHeading(level: HeadingLevel = 1, text = ''): HeadingBlock {
   return { kind: 'heading', level, text };
+}
+
+export function scaffoldTextBlock(text = ''): TextBlock {
+  return { kind: 'text', text };
 }
 
 export function scaffoldBlock(
@@ -192,7 +198,7 @@ export function auditScore(score: CarnaticScore): ScoreAuditSummary {
   let unresolvedMarks = 0;
 
   for (const block of score.blocks) {
-    if (isHeadingBlock(block)) continue;
+    if (isHeadingBlock(block) || isTextBlock(block)) continue;
     const cyclePat = getExpectedPattern(score, block.cells.length);
     const layout = computeTalaLayout(cyclePat, score.cycles_per_line);
     // Eduppu bridge lines (close_bar === false) intentionally hold a fragment, not a full āvarta.
@@ -257,6 +263,13 @@ export function parseScoreJsonWithMigration(rawText: string): {
         level: lvl,
         text: typeof b.text === 'string' ? b.text : '',
       } as HeadingBlock;
+    }
+
+    if (b && b.kind === 'text') {
+      return {
+        kind: 'text',
+        text: typeof b.text === 'string' ? b.text : '',
+      } as TextBlock;
     }
 
     const rawCells = Array.isArray(b.cells) ? b.cells : [[blankUnit()]];
