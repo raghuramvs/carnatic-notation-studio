@@ -18,6 +18,7 @@ import {
   Plus,
   Trash2,
   ClipboardCopy,
+  ClipboardPaste,
   Check,
   CheckCircle2,
   AlertTriangle,
@@ -59,7 +60,6 @@ import {
 } from '../utils/sahityaAlign';
 import {
   formatAllSahityaAsText,
-  formatNotationSectionAsText,
   formatSahityaSectionAsText,
 } from '../utils/sectionText';
 import {
@@ -81,6 +81,7 @@ import {
   parseScaleFromScript,
 } from '../utils/swaraScript';
 import { buildPdfFilename, renderScoreToPdfBlob } from '../utils/pdfExport';
+import { useNotationClipboard } from '../utils/notationClipboard';
 import {
   SheetSangatiRow,
   type ActiveSangatiState,
@@ -100,7 +101,13 @@ interface ScoreEditViewProps {
   onChangeScoreMode: (mode: ScoreSubMode) => void;
   selectedBlockIdx: number | null;
   selectedBlockLabel: string | null;
+  copiedBlocksSummary: string | null;
   onClearSelection: () => void;
+  onCopyBlock: (index: number) => void;
+  onCopySectionBlocks: (index: number) => void;
+  onPasteBlocksAt: (index: number) => void;
+  onPasteBlocksAfterSelection: () => void;
+  onClearCopiedBlocks: () => void;
   collapsedHeadings: ReadonlySet<number>;
   onToggleHeadingCollapse: (index: number) => void;
   onExpandAllHeadings: () => void;
@@ -137,7 +144,13 @@ export function ScoreEditView({
   onChangeScoreMode,
   selectedBlockIdx,
   selectedBlockLabel,
+  copiedBlocksSummary,
   onClearSelection,
+  onCopyBlock,
+  onCopySectionBlocks,
+  onPasteBlocksAt,
+  onPasteBlocksAfterSelection,
+  onClearCopiedBlocks,
   collapsedHeadings,
   onToggleHeadingCollapse,
   onExpandAllHeadings,
@@ -175,6 +188,8 @@ export function ScoreEditView({
 
   // Copy & PDF Save state
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [swaraCopiedFlash, setSwaraCopiedFlash] = useState(false);
+  const { copiedUnits } = useNotationClipboard();
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
   const [savedPdf, setSavedPdf] = useState<SavedDrivePdfResult | null>(null);
   const [pdfError, setPdfError] = useState('');
@@ -641,6 +656,43 @@ export function ScoreEditView({
                   );
                 })}
               </div>
+
+              <div className="flex items-center gap-0.5 bg-white dark:bg-[#25221D] border border-[#E4D9C2] dark:border-[#36312A] rounded-md p-0.5">
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    if (activeHandle()?.copySelection()) {
+                      setSwaraCopiedFlash(true);
+                      window.setTimeout(() => setSwaraCopiedFlash(false), 1200);
+                    }
+                  }}
+                  title="Copy selected swaras (or active line) with underlines, dots, subscripts & sāhitya (Ctrl+C)"
+                  className="flex items-center gap-1 px-1.5 py-0.5 rounded-xs text-[11px] font-medium text-[#2A2420] dark:text-[#EFEAE0] hover:bg-[#1F4B4C] dark:hover:bg-[#276466] hover:text-white cursor-pointer"
+                >
+                  {swaraCopiedFlash ? (
+                    <Check size={11} className="text-[#3F6B4A] dark:text-[#7FD197]" />
+                  ) : (
+                    <ClipboardCopy size={11} />
+                  )}
+                  <span>{swaraCopiedFlash ? 'Copied' : 'Copy'}</span>
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => activeHandle()?.pasteUnits()}
+                  disabled={!copiedUnits}
+                  title={
+                    copiedUnits
+                      ? `Paste ${copiedUnits.units.length} copied swaras with all annotations at caret (Ctrl+V)`
+                      : 'Copy swaras first to paste with annotations'
+                  }
+                  className="flex items-center gap-1 px-1.5 py-0.5 rounded-xs text-[11px] font-medium text-[#2A2420] dark:text-[#EFEAE0] hover:bg-[#1F4B4C] dark:hover:bg-[#276466] hover:text-white disabled:opacity-35 cursor-pointer"
+                >
+                  <ClipboardPaste size={11} />
+                  <span>Paste</span>
+                </button>
+              </div>
             </div>
           )}
 
@@ -783,9 +835,12 @@ export function ScoreEditView({
         <div className="pt-1 border-t border-[#EDE3CE]/70 dark:border-[#2E2A24]">
           <StickyInsertControls
             selectedLabel={selectedBlockLabel}
+            copiedBlocksSummary={copiedBlocksSummary}
             onAddLine={onAddNewLine}
             onAddTextLine={onAddTextLine}
             onAddHeading={onAddHeading}
+            onPasteBlocks={onPasteBlocksAfterSelection}
+            onClearCopiedBlocks={onClearCopiedBlocks}
             onClearSelection={onClearSelection}
           />
         </div>
@@ -1476,6 +1531,8 @@ export function ScoreEditView({
                 onInsertLine={() => onInsertLineAt(0)}
                 onInsertText={() => onInsertTextAt(0)}
                 onInsertHeading={(lvl) => onInsertHeadingAt(0, lvl)}
+                copiedBlocksSummary={copiedBlocksSummary}
+                onPasteBlocks={() => onPasteBlocksAt(0)}
               />
             )}
 
@@ -1579,18 +1636,14 @@ export function ScoreEditView({
 
                         <button
                           type="button"
-                          onClick={() =>
-                            copyWithFeedback(
-                              copyKey,
-                              formatNotationSectionAsText(
-                                score.blocks,
-                                bi,
-                                activeLayout,
-                                sahityaScript,
-                              ),
-                            )
-                          }
-                          title={`Copy ${isH2 ? 'subsection' : 'section'}`}
+                          onClick={() => {
+                            onCopySectionBlocks(bi);
+                            setCopiedKey(copyKey);
+                            window.setTimeout(() => {
+                              setCopiedKey((prev) => (prev === copyKey ? null : prev));
+                            }, 1500);
+                          }}
+                          title={`Copy entire ${isH2 ? 'subsection' : 'section'} (all blocks & annotations to paste in-app, plus plain text)`}
                           className="flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] text-[#5B5044] dark:text-[#C6BCAE] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
                         >
                           {copiedKey === copyKey ? (
@@ -1662,12 +1715,15 @@ export function ScoreEditView({
                       onInsertLine={() => onInsertLineAt(afterIndex)}
                       onInsertText={() => onInsertTextAt(afterIndex)}
                       onInsertHeading={(lvl) => onInsertHeadingAt(afterIndex, lvl)}
+                      copiedBlocksSummary={copiedBlocksSummary}
+                      onPasteBlocks={() => onPasteBlocksAt(afterIndex)}
                     />
                   </Fragment>
                 );
               }
 
               if (isTextBlock(block)) {
+                const textCopyKey = `se-text-${bi}`;
                 return (
                   <Fragment key={bi}>
                     <div
@@ -1715,6 +1771,24 @@ export function ScoreEditView({
 
                       {/* Floating Hover Action Rail */}
                       <div className="no-print absolute -top-3 right-1 z-20 flex items-center gap-0.5 rounded-md border border-[#E4D9C2] dark:border-[#3A342C] bg-[#FAF5EA]/95 dark:bg-[#1E1C19]/95 backdrop-blur-xs shadow-xs px-1 py-0.5 opacity-0 pointer-events-none group-hover/textline:opacity-100 group-hover/textline:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onCopyBlock(bi);
+                            setCopiedKey(textCopyKey);
+                            window.setTimeout(() => {
+                              setCopiedKey((prev) => (prev === textCopyKey ? null : prev));
+                            }, 1400);
+                          }}
+                          title="Copy text line to paste anywhere"
+                          className="p-1 rounded text-[#8A7A5C] hover:text-[#1F4B4C] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+                        >
+                          {copiedKey === textCopyKey ? (
+                            <Check size={12} className="text-[#3F6B4A] dark:text-[#7FD197]" />
+                          ) : (
+                            <ClipboardCopy size={12} />
+                          )}
+                        </button>
                         <button
                           type="button"
                           onClick={() => onInsertTextAt(bi + 1)}
@@ -1781,6 +1855,8 @@ export function ScoreEditView({
                       onInsertLine={() => onInsertLineAt(afterIndex)}
                       onInsertText={() => onInsertTextAt(afterIndex)}
                       onInsertHeading={(lvl) => onInsertHeadingAt(afterIndex, lvl)}
+                      copiedBlocksSummary={copiedBlocksSummary}
+                      onPasteBlocks={() => onPasteBlocksAt(afterIndex)}
                     />
                   </Fragment>
                 );
@@ -1806,6 +1882,7 @@ export function ScoreEditView({
                     onPlaceSyllable={handlePlaceSyllable}
                     onActiveStateChange={handleActiveStateChange}
                     onChange={(nb) => onUpdateBlock(bi, nb)}
+                    onCopyBlock={() => onCopyBlock(bi)}
                     onDuplicate={() => onDuplicateBlock(bi)}
                     onInsertBelow={() => onInsertBlockBelow(bi)}
                     onInsertHeadingBelow={(lvl) => onInsertHeadingBelow(bi, lvl)}
@@ -1817,6 +1894,8 @@ export function ScoreEditView({
                     onInsertLine={() => onInsertLineAt(afterIndex)}
                     onInsertText={() => onInsertTextAt(afterIndex)}
                     onInsertHeading={(lvl) => onInsertHeadingAt(afterIndex, lvl)}
+                    copiedBlocksSummary={copiedBlocksSummary}
+                    onPasteBlocks={() => onPasteBlocksAt(afterIndex)}
                   />
                 </Fragment>
               );

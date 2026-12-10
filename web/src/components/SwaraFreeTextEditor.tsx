@@ -11,6 +11,9 @@ import {
   ArrowLeftToLine,
   ArrowRightToLine,
   MousePointerClick,
+  ClipboardCopy,
+  ClipboardPaste,
+  Check,
 } from 'lucide-react';
 import {
   DUR,
@@ -53,6 +56,11 @@ import {
   parseSwaraKeyEvent,
   parseSwaraStreamWithSubscripts,
 } from '../utils/swaraScript';
+import {
+  copyRichUnits,
+  resolveRichUnitsFromPaste,
+  useNotationClipboard,
+} from '../utils/notationClipboard';
 
 interface SwaraFreeTextEditorProps {
   blockIndex: number;
@@ -131,6 +139,8 @@ export function SwaraFreeTextEditor({
   const [deletedUnderline, setDeletedUnderline] = useState<UnderlineLevel | null>(null);
   /** Arms a subgroup break on the very next typed note when typing continuously in a fast underlined passage */
   const [pendingSplit, setPendingSplit] = useState(false);
+  const [copiedFlash, setCopiedFlash] = useState(false);
+  const { copiedUnits } = useNotationClipboard();
 
   const isPlacing = Boolean(pendingSyllable && onPlaceSyllable);
   const displayPendingSyllable = pendingSyllable
@@ -353,6 +363,41 @@ export function SwaraFreeTextEditor({
     }
   }
 
+  function insertRichUnitsAtCaret(richUnits: ScoreUnit[]) {
+    if (richUnits.length === 0) return;
+    const cloned = deepClone(richUnits);
+    const next = deepClone(units);
+    next.splice(selStart, selEnd - selStart, ...cloned);
+    const nextPos = selStart + cloned.length;
+    onChange(next);
+    setDeletedUnderline(null);
+    setPendingSplit(false);
+    setAnchor(nextPos);
+    setFocusPos(nextPos);
+  }
+
+  function copySelectedOrAllUnits(clipboardData?: DataTransfer | null) {
+    const slice = hasSelection ? units.slice(selStart, selEnd) : units;
+    if (slice.length === 0) return;
+    copyRichUnits(slice, clipboardData);
+    setCopiedFlash(true);
+    window.setTimeout(() => setCopiedFlash(false), 1200);
+  }
+
+  function cutSelectedUnits(clipboardData?: DataTransfer | null) {
+    if (!hasSelection) return;
+    copyRichUnits(units.slice(selStart, selEnd), clipboardData);
+    deleteBackward();
+  }
+
+  function pasteUnitsFromAppClipboard() {
+    const rich = resolveRichUnitsFromPaste(null);
+    if (rich && rich.length > 0) {
+      insertRichUnitsAtCaret(rich);
+      containerRef.current?.focus();
+    }
+  }
+
   function insertTextAtCaret(raw: string) {
     const accepted = parseSwaraStreamWithSubscripts(raw);
     if (accepted.length === 0) return;
@@ -441,11 +486,12 @@ export function SwaraFreeTextEditor({
       }
       if (k === 'c' && hasSelection) {
         e.preventDefault();
-        const text = units
-          .slice(selStart, selEnd)
-          .map((u) => (u.sub ? `${u.n}${u.sub}` : u.n))
-          .join(' ');
-        navigator.clipboard?.writeText(text);
+        copySelectedOrAllUnits();
+        return;
+      }
+      if (k === 'x' && hasSelection) {
+        e.preventDefault();
+        cutSelectedUnits();
         return;
       }
       return;
@@ -614,9 +660,28 @@ export function SwaraFreeTextEditor({
     }
   }
 
+  function handleCopy(e: React.ClipboardEvent<HTMLDivElement>) {
+    if (e.target instanceof HTMLInputElement) return;
+    if (!hasSelection) return;
+    e.preventDefault();
+    copySelectedOrAllUnits(e.clipboardData);
+  }
+
+  function handleCut(e: React.ClipboardEvent<HTMLDivElement>) {
+    if (e.target instanceof HTMLInputElement) return;
+    if (!hasSelection) return;
+    e.preventDefault();
+    cutSelectedUnits(e.clipboardData);
+  }
+
   function handlePaste(e: React.ClipboardEvent<HTMLDivElement>) {
     if (e.target instanceof HTMLInputElement) return;
     e.preventDefault();
+    const rich = resolveRichUnitsFromPaste(e.clipboardData);
+    if (rich && rich.length > 0) {
+      insertRichUnitsAtCaret(rich);
+      return;
+    }
     const text = e.clipboardData.getData('text/plain');
     if (text) insertTextAtCaret(text);
   }
@@ -1078,6 +1143,46 @@ export function SwaraFreeTextEditor({
               })}
             </div>
 
+            <div className="flex items-center gap-0.5 bg-[#FAF5EA] dark:bg-[#25221D] border border-[#E4D9C2] dark:border-[#36312A] rounded-md p-0.5">
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  copySelectedOrAllUnits();
+                  containerRef.current?.focus();
+                }}
+                disabled={units.length === 0}
+                title={
+                  hasSelection
+                    ? 'Copy selected swaras with underlines, dots, subscripts & sāhitya (Ctrl+C)'
+                    : 'Copy all swaras & annotations from this line'
+                }
+                className="flex items-center gap-1 px-1.5 py-1 rounded-xs text-[11px] font-medium text-[#2A2420] dark:text-[#EFEAE0] hover:bg-[#1F4B4C] dark:hover:bg-[#276466] hover:text-white disabled:opacity-35 transition-colors cursor-pointer"
+              >
+                {copiedFlash ? (
+                  <Check size={11} className="text-[#3F6B4A] dark:text-[#7FD197]" />
+                ) : (
+                  <ClipboardCopy size={11} />
+                )}
+                <span>{copiedFlash ? 'Copied' : 'Copy'}</span>
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={pasteUnitsFromAppClipboard}
+                disabled={!copiedUnits}
+                title={
+                  copiedUnits
+                    ? `Paste ${copiedUnits.units.length} copied swaras with all annotations at caret (Ctrl+V)`
+                    : 'Copy swaras first to paste with annotations'
+                }
+                className="flex items-center gap-1 px-1.5 py-1 rounded-xs text-[11px] font-medium text-[#2A2420] dark:text-[#EFEAE0] hover:bg-[#1F4B4C] dark:hover:bg-[#276466] hover:text-white disabled:opacity-35 transition-colors cursor-pointer"
+              >
+                <ClipboardPaste size={11} />
+                <span>Paste</span>
+              </button>
+            </div>
+
             {isPlacing ? (
               <span className="flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-[#A9762F] text-white font-medium animate-pulse">
                 <MousePointerClick size={12} /> Click a note to place “{displayPendingSyllable}”
@@ -1127,6 +1232,8 @@ export function SwaraFreeTextEditor({
           if (e.target === containerRef.current) setSwaraFocused(false);
         }}
         onKeyDown={handleSwaraKeyDown}
+        onCopy={handleCopy}
+        onCut={handleCut}
         onPaste={handlePaste}
         onMouseDown={() => {
           if (isPlacing) return;

@@ -1,22 +1,26 @@
-import { AlignLeft, Heading1, Heading2, Plus } from 'lucide-react';
+import { AlignLeft, ClipboardPaste, Heading1, Heading2, Plus } from 'lucide-react';
 import type { HeadingLevel } from '../types/score';
 
 interface BlockInsertDividerProps {
   onInsertLine: () => void;
   onInsertText: () => void;
   onInsertHeading: (level: HeadingLevel) => void;
+  copiedBlocksSummary?: string | null;
+  onPasteBlocks?: () => void;
   compact?: boolean;
 }
 
 /**
  * Unobtrusive hover/focus insertion rail placed above the first block and
  * between consecutive blocks so users can drop an H1 heading, H2 subheading,
- * blank notation line, or text-only lyric line anywhere in the document.
+ * blank notation line, text-only lyric line, or pasted blocks anywhere in the document.
  */
 export function BlockInsertDivider({
   onInsertLine,
   onInsertText,
   onInsertHeading,
+  copiedBlocksSummary = null,
+  onPasteBlocks,
   compact = false,
 }: BlockInsertDividerProps) {
   return (
@@ -60,6 +64,19 @@ export function BlockInsertDivider({
         >
           <Heading2 size={11} /> H2
         </button>
+        {copiedBlocksSummary && onPasteBlocks && (
+          <>
+            <span className="text-[#D8CBAE] dark:text-[#453E36] text-[10px] select-none">·</span>
+            <button
+              type="button"
+              onClick={onPasteBlocks}
+              title={`Paste copied ${copiedBlocksSummary} here (with all annotations)`}
+              className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold text-[#1F4B4C] dark:text-[#66C2C4] bg-[#1F4B4C]/10 dark:bg-[#58B4B6]/15 hover:bg-[#1F4B4C] hover:text-white dark:hover:bg-[#276466] cursor-pointer"
+            >
+              <ClipboardPaste size={10} /> Paste
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

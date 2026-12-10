@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import {
   AlignLeft,
   ArrowDown,
   ArrowUp,
+  Check,
+  ClipboardCopy,
   Heading1,
   Heading2,
   Plus,
@@ -22,6 +25,7 @@ interface TextBlockCardProps {
   sahityaScript: SahityaScript;
   isSelected?: boolean;
   onChange: (next: TextBlock) => void;
+  onCopyBlock: () => void;
   onInsertLineBelow: () => void;
   onInsertTextBelow: () => void;
   onInsertHeadingBelow: (level: HeadingLevel) => void;
@@ -41,6 +45,7 @@ export function TextBlockCard({
   sahityaScript,
   isSelected = false,
   onChange,
+  onCopyBlock,
   onInsertLineBelow,
   onInsertTextBelow,
   onInsertHeadingBelow,
@@ -48,6 +53,8 @@ export function TextBlockCard({
   onRemove,
   onBackspaceEmpty,
 }: TextBlockCardProps) {
+  const [copied, setCopied] = useState(false);
+
   return (
     <div
       data-block-index={index}
@@ -84,6 +91,22 @@ export function TextBlockCard({
       />
 
       <div className="flex items-center gap-0.5 pl-1 border-l border-[#E4D9C2] dark:border-[#342F29]">
+        <button
+          type="button"
+          onClick={() => {
+            onCopyBlock();
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1400);
+          }}
+          title="Copy text line to paste anywhere"
+          className="p-1 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+        >
+          {copied ? (
+            <Check size={13} className="text-[#3F6B4A] dark:text-[#7FD197]" />
+          ) : (
+            <ClipboardCopy size={13} />
+          )}
+        </button>
         <button
           type="button"
           onClick={onInsertTextBelow}

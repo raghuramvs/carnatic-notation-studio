@@ -8,6 +8,8 @@ import React, {
 } from 'react';
 import {
   Copy,
+  ClipboardCopy,
+  Check,
   Plus,
   Heading1,
   Heading2,
@@ -60,6 +62,10 @@ import {
   parseSwaraKeyEvent,
   parseSwaraStreamWithSubscripts,
 } from '../utils/swaraScript';
+import {
+  copyRichUnits,
+  resolveRichUnitsFromPaste,
+} from '../utils/notationClipboard';
 
 export interface ActiveSangatiState {
   blockIndex: number;
@@ -83,6 +89,8 @@ export interface SheetSangatiHandle {
   applySplitOrJoin: () => void;
   applyOctave: (oct: OctaveMark) => void;
   applySubscript: (sub: string) => void;
+  copySelection: () => boolean;
+  pasteUnits: () => void;
   nudgeSyl: (delta: -1 | 1) => void;
   rippleSyl: (delta: -1 | 1) => void;
   focusSwara: () => void;
@@ -102,6 +110,7 @@ interface SheetSangatiRowProps {
   onPlaceSyllable?: (blockIndex: number, flatIndex: number) => void;
   onActiveStateChange: (state: ActiveSangatiState) => void;
   onChange: (nextBlock: SangatiBlock) => void;
+  onCopyBlock: () => void;
   onDuplicate: () => void;
   onInsertBelow: () => void;
   onInsertHeadingBelow: (level: HeadingLevel) => void;
@@ -163,6 +172,7 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
       onPlaceSyllable,
       onActiveStateChange,
       onChange,
+      onCopyBlock,
       onDuplicate,
       onInsertBelow,
       onInsertHeadingBelow,
@@ -185,6 +195,7 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
     const [pendingSplit, setPendingSplit] = useState(false);
     const [showLabelInput, setShowLabelInput] = useState(false);
     const [showTrailingInput, setShowTrailingInput] = useState(false);
+    const [blockCopied, setBlockCopied] = useState(false);
 
     const isBridge = block.close_bar === false;
     const isPlacing = Boolean(pendingSyllable && onPlaceSyllable);
@@ -454,12 +465,49 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
       }
     }
 
+    function insertRichUnitsAtCaret(richUnits: ScoreUnit[]) {
+      if (richUnits.length === 0) return;
+      const cloned = deepClone(richUnits);
+      const next = deepClone(units);
+      next.splice(selStart, selEnd - selStart, ...cloned);
+      const nextPos = selStart + cloned.length;
+      commitUnits(next);
+      setDeletedUnderline(null);
+      setPendingSplit(false);
+      setAnchor(nextPos);
+      setFocusPos(nextPos);
+    }
+
+    function copySelection(clipboardData?: DataTransfer | null): boolean {
+      const slice = hasSelection ? units.slice(selStart, selEnd) : units;
+      if (slice.length === 0) return false;
+      copyRichUnits(slice, clipboardData);
+      containerRef.current?.focus();
+      return true;
+    }
+
+    function cutSelection(clipboardData?: DataTransfer | null) {
+      if (!hasSelection) return;
+      copyRichUnits(units.slice(selStart, selEnd), clipboardData);
+      deleteBackward();
+    }
+
+    function pasteUnits() {
+      const rich = resolveRichUnitsFromPaste(null);
+      if (rich && rich.length > 0) {
+        insertRichUnitsAtCaret(rich);
+        containerRef.current?.focus();
+      }
+    }
+
     useImperativeHandle(ref, () => ({
       applyUnderlineDelta,
       applyUnderlineLevel,
       applySplitOrJoin,
       applyOctave,
       applySubscript,
+      copySelection,
+      pasteUnits,
       nudgeSyl,
       rippleSyl,
       focusSwara: () => {
@@ -557,11 +605,12 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
         }
         if (k === 'c' && hasSelection) {
           e.preventDefault();
-          const text = units
-            .slice(selStart, selEnd)
-            .map((u) => (u.sub ? `${u.n}${u.sub}` : u.n))
-            .join(' ');
-          navigator.clipboard?.writeText(text);
+          copySelection();
+          return;
+        }
+        if (k === 'x' && hasSelection) {
+          e.preventDefault();
+          cutSelection();
           return;
         }
         return;
@@ -716,9 +765,28 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
       }
     }
 
+    function handleCopy(e: React.ClipboardEvent<HTMLDivElement>) {
+      if (e.target instanceof HTMLInputElement) return;
+      if (!hasSelection) return;
+      e.preventDefault();
+      copySelection(e.clipboardData);
+    }
+
+    function handleCut(e: React.ClipboardEvent<HTMLDivElement>) {
+      if (e.target instanceof HTMLInputElement) return;
+      if (!hasSelection) return;
+      e.preventDefault();
+      cutSelection(e.clipboardData);
+    }
+
     function handlePaste(e: React.ClipboardEvent<HTMLDivElement>) {
       if (e.target instanceof HTMLInputElement) return;
       e.preventDefault();
+      const rich = resolveRichUnitsFromPaste(e.clipboardData);
+      if (rich && rich.length > 0) {
+        insertRichUnitsAtCaret(rich);
+        return;
+      }
       const text = e.clipboardData.getData('text/plain');
       if (text) insertTextAtCaret(text);
     }
@@ -828,6 +896,8 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
               if (e.target === containerRef.current) setSwaraFocused(false);
             }}
             onKeyDown={handleSwaraKeyDown}
+            onCopy={handleCopy}
+            onCut={handleCut}
             onPaste={handlePaste}
             onMouseDown={() => {
               if (isPlacing) return;
@@ -1363,8 +1433,24 @@ export const SheetSangatiRow = forwardRef<SheetSangatiHandle, SheetSangatiRowPro
             </button>
             <button
               type="button"
+              onClick={() => {
+                onCopyBlock();
+                setBlockCopied(true);
+                window.setTimeout(() => setBlockCopied(false), 1400);
+              }}
+              title="Copy full line (swaras, annotations & sāhitya) to paste anywhere"
+              className="p-1 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
+            >
+              {blockCopied ? (
+                <Check size={12} className="text-[#3F6B4A] dark:text-[#7FD197]" />
+              ) : (
+                <ClipboardCopy size={12} />
+              )}
+            </button>
+            <button
+              type="button"
               onClick={onDuplicate}
-              title="Duplicate sangati (clone & increment #)"
+              title="Duplicate line right below (clone & increment #)"
               className="p-1 rounded text-[#8A7A5C] dark:text-[#9E9281] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] hover:bg-[#F1E9D6] dark:hover:bg-[#2B2722] cursor-pointer"
             >
               <Copy size={12} />

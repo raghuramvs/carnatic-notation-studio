@@ -30,6 +30,11 @@ import {
 import { computeTalaLayout } from './utils/talaLayout';
 import { formatNotationSectionAsText } from './utils/sectionText';
 import {
+  clearCopiedBlocks,
+  copyRichBlocks,
+  useNotationClipboard,
+} from './utils/notationClipboard';
+import {
   getHeadingSubtreeRange,
   getVisibleBlockIndices,
   shiftCollapsedOnInsert,
@@ -123,6 +128,7 @@ export default function App() {
   const [sahityaScript, setSahityaScript] = useState<SahityaScript>('iso');
   const [collapsedHeadings, setCollapsedHeadings] = useState<Set<number>>(() => new Set());
   const [selectedBlockIdx, setSelectedBlockIdx] = useState<number | null>(null);
+  const { copiedBlocks } = useNotationClipboard();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -696,6 +702,58 @@ export default function App() {
     insertTextAt(insertAt);
   }
 
+  function copyBlockAt(bi: number) {
+    if (!score) return;
+    const block = score.blocks[bi];
+    if (!block) return;
+    const plain = isTextBlock(block)
+      ? formatSahityaForScript(block.text, sahityaScript)
+      : formatNotationSectionAsText([block], 0, activeLayout, sahityaScript);
+    copyRichBlocks([block], plain);
+  }
+
+  function copySectionBlocksAt(bi: number) {
+    if (!score) return;
+    const { start, end } = getHeadingSubtreeRange(score.blocks, bi);
+    const subtree = score.blocks.slice(start, end);
+    if (subtree.length === 0) return;
+    const plain = formatNotationSectionAsText(score.blocks, bi, activeLayout, sahityaScript);
+    copyRichBlocks(subtree, plain);
+  }
+
+  function pasteBlocksAt(insertAt: number) {
+    if (!score || !copiedBlocks || copiedBlocks.blocks.length === 0) return;
+    const blocks = deepClone(score.blocks);
+    const idx = Math.max(0, Math.min(insertAt, blocks.length));
+    const toInsert = deepClone(copiedBlocks.blocks);
+    blocks.splice(idx, 0, ...toInsert);
+    setScore({ ...score, blocks });
+    setCollapsedHeadings((prev) =>
+      uncollapseAncestorsCovering(blocks, shiftCollapsedOnInsert(prev, idx, toInsert.length), idx),
+    );
+    setSelectedBlockIdx(idx);
+    scrollBlockIntoView(idx);
+  }
+
+  function pasteBlocksAfterSelection() {
+    if (!score || !copiedBlocks || copiedBlocks.blocks.length === 0) return;
+    if (validSelectedBlockIdx !== null) {
+      const target = score.blocks[validSelectedBlockIdx];
+      const firstPasted = copiedBlocks.blocks[0];
+      const insertAt =
+        target &&
+        isHeadingBlock(target) &&
+        collapsedHeadings.has(validSelectedBlockIdx) &&
+        isHeadingBlock(firstPasted) &&
+        firstPasted.level <= target.level
+          ? getHeadingSubtreeRange(score.blocks, validSelectedBlockIdx).end
+          : validSelectedBlockIdx + 1;
+      pasteBlocksAt(insertAt);
+    } else {
+      pasteBlocksAt(score.blocks.length);
+    }
+  }
+
   function addHeading(level: HeadingLevel) {
     if (!score) return;
     if (validSelectedBlockIdx !== null) {
@@ -807,9 +865,12 @@ export default function App() {
               sahityaScript={sahityaScript}
               onChangeSahityaScript={setSahityaScript}
               selectedBlockLabel={selectedBlockLabel}
+              copiedBlocksSummary={copiedBlocks?.summary ?? null}
               onAddLine={addNewLine}
               onAddTextLine={addTextLine}
               onAddHeading={addHeading}
+              onPasteBlocks={pasteBlocksAfterSelection}
+              onClearCopiedBlocks={clearCopiedBlocks}
               onClearSelection={() => setSelectedBlockIdx(null)}
             />
           )}
@@ -920,7 +981,13 @@ export default function App() {
               onChangeScoreMode={setScoreMode}
               selectedBlockIdx={validSelectedBlockIdx}
               selectedBlockLabel={selectedBlockLabel}
+              copiedBlocksSummary={copiedBlocks?.summary ?? null}
               onClearSelection={() => setSelectedBlockIdx(null)}
+              onCopyBlock={copyBlockAt}
+              onCopySectionBlocks={copySectionBlocksAt}
+              onPasteBlocksAt={pasteBlocksAt}
+              onPasteBlocksAfterSelection={pasteBlocksAfterSelection}
+              onClearCopiedBlocks={clearCopiedBlocks}
               collapsedHeadings={collapsedHeadings}
               onToggleHeadingCollapse={toggleHeadingCollapse}
               onExpandAllHeadings={expandAllHeadings}
@@ -1047,6 +1114,8 @@ export default function App() {
                     onInsertLine={() => insertLineAt(0)}
                     onInsertText={() => insertTextAt(0)}
                     onInsertHeading={(lvl) => insertHeadingAt(0, lvl)}
+                    copiedBlocksSummary={copiedBlocks?.summary ?? null}
+                    onPasteBlocks={() => pasteBlocksAt(0)}
                   />
                 )}
 
@@ -1072,15 +1141,7 @@ export default function App() {
                             isSelected={validSelectedBlockIdx === bi}
                             onToggleCollapse={() => toggleHeadingCollapse(bi)}
                             onChange={(nb) => updateBlock(bi, nb)}
-                            onCopySection={() => {
-                              const text = formatNotationSectionAsText(
-                                score.blocks,
-                                bi,
-                                activeLayout,
-                                sahityaScript,
-                              );
-                              if (text) navigator.clipboard?.writeText(text);
-                            }}
+                            onCopySection={() => copySectionBlocksAt(bi)}
                             onInsertBelow={() => insertBlockBelow(bi)}
                             onInsertHeadingBelow={(lvl) => insertHeadingBelow(bi, lvl)}
                             onMove={(d) => moveBlock(bi, d)}
@@ -1090,6 +1151,8 @@ export default function App() {
                             onInsertLine={() => insertLineAt(afterIndex)}
                             onInsertText={() => insertTextAt(afterIndex)}
                             onInsertHeading={(lvl) => insertHeadingAt(afterIndex, lvl)}
+                            copiedBlocksSummary={copiedBlocks?.summary ?? null}
+                            onPasteBlocks={() => pasteBlocksAt(afterIndex)}
                           />
                         </Fragment>
                       );
@@ -1105,6 +1168,7 @@ export default function App() {
                             sahityaScript={sahityaScript}
                             isSelected={validSelectedBlockIdx === bi}
                             onChange={(nb) => updateBlock(bi, nb)}
+                            onCopyBlock={() => copyBlockAt(bi)}
                             onInsertLineBelow={() => insertBlockBelow(bi)}
                             onInsertTextBelow={() => insertTextAt(bi + 1)}
                             onInsertHeadingBelow={(lvl) => insertHeadingBelow(bi, lvl)}
@@ -1121,6 +1185,8 @@ export default function App() {
                             onInsertLine={() => insertLineAt(afterIndex)}
                             onInsertText={() => insertTextAt(afterIndex)}
                             onInsertHeading={(lvl) => insertHeadingAt(afterIndex, lvl)}
+                            copiedBlocksSummary={copiedBlocks?.summary ?? null}
+                            onPasteBlocks={() => pasteBlocksAt(afterIndex)}
                           />
                         </Fragment>
                       );
@@ -1140,6 +1206,7 @@ export default function App() {
                             sahityaScript={sahityaScript}
                             isSelected={validSelectedBlockIdx === bi}
                             onChange={(nb) => updateBlock(bi, nb)}
+                            onCopyBlock={() => copyBlockAt(bi)}
                             onDuplicate={() => duplicateBlock(bi)}
                             onMove={(d) => moveBlock(bi, d)}
                             onInsertBelow={() => insertBlockBelow(bi)}
@@ -1157,6 +1224,7 @@ export default function App() {
                             sahityaScript={sahityaScript}
                             isSelected={validSelectedBlockIdx === bi}
                             onChange={(nb) => updateBlock(bi, nb)}
+                            onCopyBlock={() => copyBlockAt(bi)}
                             onDuplicate={() => duplicateBlock(bi)}
                             onMove={(d) => moveBlock(bi, d)}
                             onInsertBelow={() => insertBlockBelow(bi)}
@@ -1168,6 +1236,8 @@ export default function App() {
                           onInsertLine={() => insertLineAt(afterIndex)}
                           onInsertText={() => insertTextAt(afterIndex)}
                           onInsertHeading={(lvl) => insertHeadingAt(afterIndex, lvl)}
+                          copiedBlocksSummary={copiedBlocks?.summary ?? null}
+                          onPasteBlocks={() => pasteBlocksAt(afterIndex)}
                         />
                       </Fragment>
                     );

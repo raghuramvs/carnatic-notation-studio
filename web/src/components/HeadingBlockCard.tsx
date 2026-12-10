@@ -146,11 +146,11 @@ export function HeadingBlockCard({
         </button>
       )}
 
-      {/* Copy Entire Section / Subsection */}
+      {/* Copy Entire Section / Subsection (rich blocks for in-app Paste + plain text for external apps) */}
       <button
         type="button"
         onClick={handleCopy}
-        title={`Copy this ${isH2 ? 'subsection' : 'section'} as plain text in the active script`}
+        title={`Copy entire ${isH2 ? 'subsection' : 'section'} (all blocks & annotations to paste in-app, plus plain text)`}
         className="flex items-center gap-1 px-2 py-0.5 rounded-md border border-[#D8CBAE] dark:border-[#453E36] bg-white dark:bg-[#221F1B] text-[10px] font-medium text-[#5B5044] dark:text-[#C6BCAE] hover:border-[#1F4B4C] dark:hover:border-[#58B4B6] hover:text-[#1F4B4C] dark:hover:text-[#66C2C4] whitespace-nowrap cursor-pointer"
       >
         {copied ? (

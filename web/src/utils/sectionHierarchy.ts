@@ -135,10 +135,11 @@ export function migrateLegacySectionHeaders(blocks: ScoreBlock[]): {
 export function shiftCollapsedOnInsert(
   prev: Set<number>,
   insertIndex: number,
+  count = 1,
 ): Set<number> {
   const next = new Set<number>();
   for (const idx of prev) {
-    next.add(idx >= insertIndex ? idx + 1 : idx);
+    next.add(idx >= insertIndex ? idx + count : idx);
   }
   return next;
 }

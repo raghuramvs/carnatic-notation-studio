@@ -13,9 +13,12 @@ interface DiacriticBarProps {
   sahityaScript: SahityaScript;
   onChangeSahityaScript: (script: SahityaScript) => void;
   selectedBlockLabel?: string | null;
+  copiedBlocksSummary?: string | null;
   onAddLine?: () => void;
   onAddTextLine?: () => void;
   onAddHeading?: (level: HeadingLevel) => void;
+  onPasteBlocks?: () => void;
+  onClearCopiedBlocks?: () => void;
   onClearSelection?: () => void;
 }
 
@@ -28,9 +31,12 @@ export function DiacriticBar({
   sahityaScript,
   onChangeSahityaScript,
   selectedBlockLabel = null,
+  copiedBlocksSummary = null,
   onAddLine,
   onAddTextLine,
   onAddHeading,
+  onPasteBlocks,
+  onClearCopiedBlocks,
   onClearSelection,
 }: DiacriticBarProps) {
   const [upper, setUpper] = useState(false);
@@ -217,9 +223,12 @@ export function DiacriticBar({
         <div className="pt-1 border-t border-[#EDE3CE]/70 dark:border-[#2E2A24]">
           <StickyInsertControls
             selectedLabel={selectedBlockLabel}
+            copiedBlocksSummary={copiedBlocksSummary}
             onAddLine={onAddLine}
             onAddTextLine={onAddTextLine}
             onAddHeading={onAddHeading}
+            onPasteBlocks={onPasteBlocks}
+            onClearCopiedBlocks={onClearCopiedBlocks}
             onClearSelection={onClearSelection}
           />
         </div>
@@ -250,6 +259,9 @@ export function DiacriticBar({
           </span>
           <span>
             <kbd className="font-mono bg-[#F6F0E2] dark:bg-[#2E2A24] px-1 rounded">Alt+←/→</kbd> nudge (+Shift ripple)
+          </span>
+          <span>
+            <kbd className="font-mono bg-[#F6F0E2] dark:bg-[#2E2A24] px-1 rounded">Ctrl+C / X / V</kbd> copy / cut / paste swaras + annotations
           </span>
           <span>
             <kbd className="font-mono bg-[#F6F0E2] dark:bg-[#2E2A24] px-1 rounded">Ctrl+Z / Ctrl+Y</kbd> undo / redo
